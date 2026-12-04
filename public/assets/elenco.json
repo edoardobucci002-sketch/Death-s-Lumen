@@ -427,7 +427,7 @@
       "categoria": "personaggi",
       "immagine": "assets/personaggi/Il_Lampionaio.png",
       "dati": "assets/personaggi/Il_Lampionaio.json",
-      "versioneFile": 4,
+      "versioneFile": 5,
       "tag": [
         "idle"
       ]
