@@ -97,6 +97,12 @@ export function disegnaMinimappa(c: HTMLCanvasElement, m: Mappa, qui: number, fi
       g.fillRect(px, py, 1, A);
       g.fillRect(px + lw - 1, py, 1, A);
     }
+    // la stanza d'élite non ancora ripulita (4/12): due puntini rossi negli angoli in alto
+    if (s.elite && !s.ripulita) {
+      g.fillStyle = MINIMAPPA.colori.elite;
+      g.fillRect(px + 1, py + 1, 1, 1);
+      g.fillRect(px + lw - 2, py + 1, 1, 1);
+    }
     const c = contenuto(s), segno = c ? SIMBOLI[c] : null;
     if (!segno) return;
     g.fillStyle = i === qui ? M.colori.sulChiaro : segno.colore; // sulla stanza in cui si è (crema) il simbolo è scuro

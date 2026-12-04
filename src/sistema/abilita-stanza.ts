@@ -22,7 +22,11 @@ const A = ABILITA.cerchioDiLuce;
 const ICONA = 'Icona_Cerchio_di_luce';
 
 export class AbilitaStanza {
-  carica = 0; // colpi a segno, da 0 a ABILITA_STANZA.colpi
+  carica = 0; // colpi a segno, da 0 a colpi
+  /** Colpi per caricarla (4/12: il Cero del rito ne toglie, i Ceri gemelli ne aggiungono); la scena lo aggiorna. */
+  colpi: number = ABILITA_STANZA.colpi;
+  /** La durata del cerchio moltiplicata per questo (Ceri gemelli, 4/12). */
+  moltDurata = 1;
   usi = 0; // volte usata (per il LAB e le prove)
   attiva = 0; // secondi di cerchio rimasti
   private ritmo = 0; // secondi al prossimo abbaglio del cerchio
@@ -61,7 +65,7 @@ export class AbilitaStanza {
   }
 
   pronta(): boolean {
-    return this.carica >= ABILITA_STANZA.colpi;
+    return this.carica >= this.colpi;
   }
 
   /** La Lanterna ha preso almeno un nemico con un colpo: una tacca in più (mentre il cerchio è acceso non si carica). */
@@ -83,10 +87,10 @@ export class AbilitaStanza {
     }
     this.carica = 0;
     this.usi++;
-    this.attiva = A.durata;
+    this.attiva = A.durata * this.moltDurata;
     this.ritmo = 0; // il colpo grande parte subito
     this.primo = true;
-    this.sprite.setVisible(true).play({ key: `${A.effetto}:idle`, duration: A.durata * 1000, repeat: 0 });
+    this.sprite.setVisible(true).play({ key: `${A.effetto}:idle`, duration: this.attiva * 1000, repeat: 0 });
     suona('speciale');
     vibra('media');
     return true;
@@ -121,7 +125,7 @@ export class AbilitaStanza {
   /** Il tondo del pulsante: scuro, con l'anello a tacche acceso quanto la carica (in senso orario dall'alto). */
   private disegnaAnello(): void {
     const l = ABILITA_STANZA.tasto.lato, r = l / 2, g = this.anello.getContext('2d')!, C = JOYSTICK_STANZE.colori;
-    const n = ABILITA_STANZA.colpi, pronta = this.pronta(), stacco = 0.035; // lo spazio tra due tacche, in giri
+    const n = this.colpi, pronta = this.pronta(), stacco = 0.035; // lo spazio tra due tacche, in giri
     this.parteVista = this.carica;
     g.clearRect(0, 0, l, l);
     for (let y = 0; y < l; y++) {
@@ -166,7 +170,7 @@ export class AbilitaStanza {
 
   /** LAB: carica piena (o vuota). */
   imposta(piena: boolean): void {
-    this.carica = piena ? ABILITA_STANZA.colpi : 0;
+    this.carica = piena ? this.colpi : 0;
   }
 
   distruggi(): void {

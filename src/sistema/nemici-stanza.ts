@@ -17,6 +17,7 @@
  * Posizioni ai piedi, in pixel di gioco. Numeri in NEMICI_STANZA e ONDATA (src/data/stanze.ts).
  */
 import { DONI_MOSAICI } from '../data/mosaici';
+import { ELITE_STANZE } from '../data/ricompense';
 import Phaser from 'phaser';
 import { COMBATTIMENTO_STANZA, GRAZIA_STANZA, IMPATTO, NEMICI_STANZA, ONDATA } from '../data/stanze';
 import { Ombre } from './ombre';
@@ -117,6 +118,10 @@ export class NemiciStanza {
   private orologio = 0;
   schivate = 0; // schivate perfette da quando la scena le ha lette (le rimette a 0)
   uccisi = 0; // nemici battuti per davvero (per il LAB e le prove)
+  /** Stanze d'élite (4/12): la salute dei Ricaduti e dei Cantori che nascono è moltiplicata per questo (0: non d'élite). */
+  saluteElite = 0;
+  /** Un nemico è battuto per davvero, in (x, y): la scena lascia le Lacrime di Lumen (4/12). */
+  battuto: (x: number, y: number, tipo: number, elite: boolean) => void = () => {};
   rinascite = 0; // Ricaduti tornati in vita
   /** LAB: forza la rinascita del Ricaduto (null = la probabilità normale). */
   rinascitaForzata: boolean | null = null;
@@ -276,6 +281,11 @@ export class NemiciStanza {
       k === 0 ? R.salute : k === 1 ? C.salute : k === 2 ? CAMPANARO.salute : SETH.salute);
     if (k === 2) this.capo.nasce();
     if (k === 3) this.seth.nasce();
+    if (k < 2 && this.saluteElite > 0) {
+      // il nemico d'élite (4/12): più salute, più pesante, l'anello d'oro ai piedi
+      this.orda.elite[i] = 1;
+      this.orda.salute[i] = this.orda.saluteMassima[i] *= this.saluteElite;
+    }
     this.stato[i] = STATO.cammina;
     this.tempo[i] = this.colpo[i] = this.fermo[i] = this.schiaccia[i] = this.bianco[i] = this.quieteLanterna[i] = this.quieteAbilita[i] = 0;
     this.ricarica[i] = C.primoCanto;
@@ -588,6 +598,7 @@ export class NemiciStanza {
     this.impatto.scintille(o.x[i], o.y[i] - o.altezza(i) / 2, 0, -1, IMPATTO.scintille.battuto);
     this.effetti.scoppio(o.x[i], o.y[i] - o.altezza(i) / 2);
     this.uccisi++;
+    this.battuto(o.x[i], o.y[i], o.tipo[i], o.elite[i] === 1);
     o.togliStanza(i);
   }
 
@@ -1000,6 +1011,11 @@ export class NemiciStanza {
         oy = -2;
       }
       const steso = st === STATO.aTerra && !M.morte; // senza «death»: steso di lato e scuro
+      if (o.elite[i] && st !== STATO.aTerra) {
+        // d'élite (4/12): un anello d'oro ai piedi
+        const r = Math.round(o.raggio[i] * 1.4);
+        t.lineStyle(2, colore(ELITE_STANZE.colori.anello), 1).strokeEllipse(x, y, 2 * r, r);
+      }
       sp.setPosition(x + ox, y + oy).setFlipX(this.verso[i] === 1);
       sp.setAngle(steso ? (this.verso[i] ? 90 : -90) : 0);
       if (steso) sp.setTint(0x5a4a4a).setTintMode(Phaser.TintModes.MULTIPLY);

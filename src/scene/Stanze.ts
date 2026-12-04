@@ -90,6 +90,13 @@ import { disegnaMinimappa } from '../sistema/minimappa';
 import { CANDELE_LAB, generaMappa, opposto, type Mappa } from '../sistema/mappa';
 import { fotografa, ripristina, type Foto } from '../sistema/fotografia';
 import { VERSIONE_VEGLIA, cancellaVeglia, caricaVeglia, salvaVeglia, type VegliaSalvata } from '../sistema/veglia-salvata';
+import { AMULETI_STANZE_NUMERI as AS, ELITE_STANZE, LACRIME, RELIQUIARIO_STANZE, ROSARIO_STANZE, SOSTA, SOSTA_NUMERI, type VoceSosta } from '../data/ricompense';
+import { AMULETI, amuleto, type IdAmuleto } from '../data/rosario';
+import { CERA_STANZE, SECONDA_CANDELA } from '../data/meta';
+import { metaStanze } from '../sistema/salvataggio';
+import { NegozioSosta } from '../sistema/sosta';
+import { LACRIMA_DISEGNO } from '../sistema/oggetti';
+import { ID_CAMPANARO as ID_CAMPANARO_ORDA } from '../sistema/orda';
 
 const PASSO = 1 / 60;
 const PASSO_MS = 1000 * PASSO;
@@ -103,7 +110,7 @@ export const STANZE_DISPONIBILI = import.meta.env.VITE_CANALE === 'prova' || imp
 const CAMPI_VEGLIA = ['salute', 'saluteMassima', 'extra', 'grazia', 'inQuiete', 'rallentatore', 'fermoColpo', 'lampoFerita', 'feritaAnim',
   'quiete', 'statGrazia', 'guardaX', 'guardaY', 'versoSinistra', 'inMoto', 'orologio', 'schivatePerfette', 'ferite', 'ondate', 'giriCarte',
   'attesaTremolio', 'fiamma', 'casoLuce', 'scrittaVita', 'avvisoVita', 'attesaCapo', 'durataPassaggio', 'portaScelta', 'velocita',
-  'rigenerazione', 'scudo', 'dannoLanterna', 'x', 'y', 'graziaDa', 'curaMano', 'ceriAccesi', 'ceriSpenti', 'vetrataNuova'] as const;
+  'rigenerazione', 'scudo', 'dannoLanterna', 'x', 'y', 'graziaDa', 'curaMano', 'ceriAccesi', 'ceriSpenti', 'vetrataNuova', 'attesaLucciola'] as const;
 
 export class Stanze extends Phaser.Scene {
   pg!: Personaggio;
@@ -245,6 +252,17 @@ export class Stanze extends Phaser.Scene {
   private portaScelta = -1;
   private velaPassaggio!: HTMLElement;
   finita = false; // la fetta è completata
+  // il Mondo 1 completo (4/12): Reliquiari, potenziamenti, negozio della Sosta, Rosario nella pausa, Lacrime
+  private reliquiari = 0; // Reliquiari da aprire dopo le carte della stanza (stanza d'élite, Campanaro)
+  private potenziamenti = 0; // giri del potenziamento ancora da scegliere
+  private scelta: 'stanza' | 'tesoro' | 'reliquiario' | 'potenziamento' = 'stanza'; // la scelta di carte aperta
+  private altare!: Phaser.GameObjects.Image; // il negozio della Sosta, accanto alla fonte
+  private negozio!: NegozioSosta;
+  private rosarioPausa!: HTMLElement; // gli amuleti nella pausa: si accendono e si spengono toccandoli
+  private numeroLacrime!: HTMLSpanElement;
+  private attesaLucciola = 0; // secondi al prossimo abbaglio della Lucciola
+  private lontanoDallAltare = true; // il negozio si riapre solo dopo essersi allontanati dall'altare
+  private dalNegozio = false; // le carte aperte vengono dal negozio: scelte, si torna al negozio
 
   constructor() {
     super('Stanze');
@@ -341,6 +359,16 @@ export class Stanze extends Phaser.Scene {
       fonte === FONTE.lanterna ? F.lanterna : fonte === FONTE.midollo ? F.lamaDiLuce : fonte === FONTE.brace ? F.brace : F.abilita);
     this.arsenale.moltBersaglio = (j) => this.moltBersaglio(j);
     this.percorso = new Percorso(this.arsenale, this.mappa, this.seme);
+    // la meta della Cappella (4/12): Ceri accesi entro il budget, Seconda candela, Pegno. Il bot gioca senza (?meta=max per provarla)
+    this.percorso.meta = metaStanze(carica(), parametri.get('meta') ?? (this.bot ? '0' : null));
+    this.percorso.pegno = this.percorso.meta.pegno;
+    this.percorso.secondaCandela = this.percorso.meta.secondaCandela;
+    // ?amuleto=martire (simulazioni e prove): la Veglia parte con quell'amuleto acceso
+    const amu = AMULETI.find((a) => a.id === parametri.get('amuleto'));
+    if (amu) this.percorso.amuleti.push(amu.id);
+    this.reliquiari = this.potenziamenti = 0;
+    this.scelta = 'stanza';
+    this.attesaLucciola = 0;
     this.percorso.entra(this.mappa.ingresso);
     // ?potenziale=candela (per le simulazioni): la partita parte con quell'Eco già al livello 5
     const eco = ECHI_STANZE.find((a) => a.id === parametri.get('potenziale'));
@@ -368,6 +396,14 @@ export class Stanze extends Phaser.Scene {
     this.porte = new Porte(this);
     // l'oggetto di tesoro e Sosta (segnaposto: il simbolo del medaglione, ingrandito 3 volte)
     this.oggetto = this.add.image(MISURA.larghezza / 2, MISURA.altezza / 2, 'stanze-simbolo-tesoro').setScale(3).setDepth(PROFONDITA.aTerra - 1).setVisible(false);
+    // l'altare del negozio della Sosta (4/12, segnaposto: la Lacrima ingrandita 4 volte), a destra della fonte
+    if (!this.textures.exists('stanze-altare')) {
+      const c = this.textures.createCanvas('stanze-altare', LACRIMA_DISEGNO[0].length, LACRIMA_DISEGNO.length)!;
+      const g = c.context, col: Record<string, string> = { B: LACRIME.colore.bordo, L: LACRIME.colore.corpo, W: LACRIME.colore.luce };
+      LACRIMA_DISEGNO.forEach((r, y) => [...r].forEach((k, x) => { if (k !== '.') { g.fillStyle = col[k]; g.fillRect(x, y, 1, 1); } }));
+      c.refresh();
+    }
+    this.altare = this.add.image(0, 0, 'stanze-altare').setScale(4).setDepth(PROFONDITA.aTerra - 1).setVisible(false);
     this.candela = this.add.image(0, 0, CANDELA_SPENTA).setOrigin(0.5, 1).setScale(MAPPA.candele.ingrandimento).setDepth(PROFONDITA.aTerra - 1).setVisible(false);
     this.mostraPorte();
     this.barra = new BarraSalute(this, this.salute);
@@ -394,6 +430,12 @@ export class Stanze extends Phaser.Scene {
     this.rompibili = new RompibiliStanza(this, this.nemici.orda, this.arsenale, interfaccia, this.seme, this.effetti, () => this.cambiaLuce());
     this.rompibili.nuovaStanza(this.semeStanza(this.mappa.ingresso + 1), 0, null); // l'ingresso è vuoto
     this.nemici.ostacoli = this.rompibili;
+    // i nemici battuti lasciano le Lacrime di Lumen (4/12); il Patto di sangue cura
+    this.nemici.battuto = (x, y, tipo, elite) => {
+      const n = tipo === ID_CAMPANARO_ORDA ? LACRIME.campanaro : elite ? LACRIME.elite : tipo === ID_SETH ? 0 : LACRIME.ricaduto;
+      if (n > 0) this.rompibili.lasciaLacrime(x, y, n);
+      if (this.percorso.ha('pattoDiSangue') && !this.morto) this.salute = Math.min(this.saluteMassima, this.salute + AS.pattoDiSangue.cura);
+    };
     // Mosaici e Vetrate (19/11): il mosaico da cercare è il primo non ancora completato; le urne hanno frammenti dopo la prima caduta
     const meta = carica(), completati = this.mosaiciLab ?? meta.mosaici;
     this.percorso.mosaici = completati;
@@ -409,7 +451,9 @@ export class Stanze extends Phaser.Scene {
     // le carte: verticali (Carta_Stanza), con le carte decise dal percorso e la spiegazione del survivor
     const nessuno = new Set<never>();
     this.doni = new Doni(this.radice, this.arsenale, LANTERNA_STANZE, this.percorso.passivi, new Caso(this.seme + 3),
-      () => ({ usati: 0, totale: 0, unioni: false, scoperte: nessuno, metaRaccolta: 0 }), () => {}, () => true);
+      () => ({ usati: this.percorso.graniUsati(), totale: ROSARIO_STANZE.grani, unioni: false, scoperte: nessuno, metaRaccolta: 0 }), () => {}, () => true);
+    this.doni.stanze = true;
+    this.doni.aggiungiRimescolate(this.percorso.meta.rimescolate - this.doni.rimaste); // le rimescolate vengono solo dal Cero della scelta e dalla Sosta
     this.radice.querySelector<HTMLElement>('.doni-aiuto')?.setAttribute('hidden', '');
     this.doni.verticali = PERCORSO.carte; // in fila, perché lo schermo è in orizzontale, e compaiono a pop
     this.comparsa = new ComparsaCarte(this);
@@ -529,8 +573,10 @@ export class Stanze extends Phaser.Scene {
    */
   private ricalcola(): void {
     const p = this.percorso.passivi, per = (id: IdDono): number => effettoDono(DONO[id], p[id]);
-    const b = this.bonus, area = per('stoppinoLungo');
-    b.danno = per('saleNero') + (this.grazia > 0 ? this.statGrazia.danno : 0) + this.percorso.ceri * DONI_MOSAICI.cero.danno; // Ultimo cero
+    const b = this.bonus, area = per('stoppinoLungo'), meta = this.percorso.meta, ha = (id: IdAmuleto): boolean => this.percorso.ha(id);
+    b.danno = per('saleNero') + (this.grazia > 0 ? this.statGrazia.danno : 0) + this.percorso.ceri * DONI_MOSAICI.cero.danno // Ultimo cero
+      + meta.danno + (ha('lanternaCieca') ? AS.lanternaCieca.danno : 0) // Cero della forza, Lanterna cieca
+      + (ha('sangueFreddo') && this.salute < AS.sangueFreddo.sotto * this.saluteMassima ? AS.sangueFreddo.danno : 0); // Sangue freddo
     this.fiammaCustodita = per('fiammaCustodita');
     this.corona = per('coronaIncrinata');
     this.manoTesa = per('manoTesa');
@@ -539,18 +585,32 @@ export class Stanze extends Phaser.Scene {
     b.area = area;
     // lo Specchio delle stanze (17/11): colpi in più e il loro danno, livello per livello (SPECCHIO_STANZE)
     const sp = p.specchio;
-    b.quantita = sp > 0 ? SPECCHIO_STANZE.colpi[sp - 1] : 0;
+    b.quantita = (sp > 0 ? SPECCHIO_STANZE.colpi[sp - 1] : 0) + (ha('specchioRotto') ? AS.specchioRotto.colpi : 0); // Specchio rotto (4/12)
     b.riflesso = sp > 0 ? SPECCHIO_STANZE.danno[sp - 1] : 1;
     b.durata = per('ceraVotiva');
     b.critico = per('chiodoDiBara');
-    const massima = BASE.salute + this.pg.salute + per('cuoreDiCera');
+    // salute massima: Cuore di cera, Cero della vita, Martire (4/12)
+    const massima = (BASE.salute + this.pg.salute + per('cuoreDiCera')) * (1 + meta.salute) * (1 + (ha('martire') ? AS.martire.salute : 0));
     if (massima > this.saluteMassima) this.salute += massima - this.saluteMassima; // più salute massima: la salute sale
     this.saluteMassima = massima;
-    this.fiaschetta?.impostaMassimo(FIASCHETTA.sorsi + Math.round(per('lacrimaDiLumen'))); // il Calice riverso: +1 sorso per livello
-    this.velocita = BASE.velocita * (1 + this.pg.velocita + per('aliDiFalena') + (this.rompibili && this.rompibili.bagliore > 0 ? BAGLIORE.velocita : 0));
+    if (this.salute > massima) this.salute = massima;
+    this.fiaschetta?.impostaMassimo(FIASCHETTA.sorsi + Math.round(per('lacrimaDiLumen')) + this.percorso.sorsiComprati); // il Calice riverso: +1 sorso per livello; la Sosta
+    this.velocita = BASE.velocita * (1 + this.pg.velocita + per('aliDiFalena') + meta.velocita + (this.rompibili && this.rompibili.bagliore > 0 ? BAGLIORE.velocita : 0));
+    // l'abilità: il Cero del rito toglie colpi per caricarla, i Ceri gemelli ne aggiungono e la fanno durare di più
+    if (this.abilita) {
+      this.abilita.colpi = Math.max(1, Math.round(ABILITA_STANZA.colpi * (1 - meta.rito)) + (ha('ceriGemelli') ? AS.ceriGemelli.colpi : 0));
+      this.abilita.moltDurata = ha('ceriGemelli') ? 1 + AS.ceriGemelli.durata : 1;
+    }
+    // le Lacrime di Lumen: quanto vale una (Cero delle anime, Cuore avido) e da dove volano (Cero del raccolto; a stanza
+    // ripulita da ovunque)
+    if (this.rompibili) {
+      this.rompibili.valoreLacrima = (1 + meta.lacrime) * (ha('cuoreAvido') ? 1 + AS.cuoreAvido.lacrime : 1);
+      this.rompibili.raggioLacrime = this.percorso.fase === 'lotta' ? LACRIME.raccolta * (1 + meta.raccolta) : 1e5;
+    }
     this.rigenerazione = per('erbeAmare');
     this.scudo = per('scudoDiFerro');
-    this.statGrazia.finestra = GRAZIA_STANZA.finestra + per('campanellaDArgento');
+    this.statGrazia.finestra = (GRAZIA_STANZA.finestra + per('campanellaDArgento')) * (ha('danzaMacabra') ? 1 + AS.danzaMacabra.finestra : 1);
+    this.statGrazia.durata = GRAZIA_STANZA.durata * (ha('danzaMacabra') ? AS.danzaMacabra.durata : 1); // Danza macabra (4/12)
     // la Lanterna a mano: i numeri del suo livello nel gioco a stanze (data/armi-stanze.ts), danno a intervallo
     const L = LANTERNA_STANZE.livelli, liv = L[Math.min(L.length, this.percorso.livelloLanterna) - 1];
     this.dannoLanterna = liv.danno;
@@ -573,6 +633,10 @@ export class Stanze extends Phaser.Scene {
     if (this.rompibili.bagliore > 0 && !forza) return; // il Bagliore: nessun danno
     const C = COMBATTIMENTO_STANZA;
     if (!forza && this.corona > 0 && this.nemici.daCapo) danno *= 1 + DONI_MOSAICI.corona.subito; // Corona incrinata
+    // il Rosario (4/12): lo Specchio rotto fa subire di più, il Peccato il doppio; il Martire libera l'onda sacra
+    if (this.percorso.ha('specchioRotto')) danno *= 1 + AS.specchioRotto.dannoSubito;
+    if (this.percorso.peccato) danno *= 1 + ROSARIO_STANZE.peccato;
+    if (!forza && this.percorso.ha('martire')) this.ondaMartire();
     this.ferite++;
     if (this.percorso.ceri > 0) {
       this.percorso.ceri--; // Ultimo cero: ogni ferita ne spegne uno
@@ -593,6 +657,16 @@ export class Stanze extends Phaser.Scene {
     netto -= assorbito;
     this.sim.ferita(Math.min(this.salute, netto));
     this.salute = Math.max(0, this.salute - netto);
+    if (this.salute <= 0 && this.percorso.secondaCandela && !this.percorso.secondaCandelaUsata) {
+      // la Seconda candela (4/12): una volta per Veglia ti rialzi con una parte della salute, intoccabile per un attimo
+      this.percorso.secondaCandelaUsata = true;
+      this.salute = this.saluteMassima * SECONDA_CANDELA.salute;
+      this.inQuiete = SECONDA_CANDELA.invulnerabilita;
+      this.avvisa('La Seconda candela');
+      suona('alba');
+      vibra('forte');
+      return;
+    }
     if (this.salute <= 0) {
       this.morto = true;
       if (!this.bot) {
@@ -631,7 +705,7 @@ export class Stanze extends Phaser.Scene {
 
   /** Il gioco è fermo: pausa, Laboratorio aperto, telefono da ruotare, Lampionaio caduto, carte aperte, passaggio, fine. */
   fermo(): boolean {
-    return this.pausa || this.pausaLab || this.ruota || this.morto || this.doni?.aperta || this.passaggio > 0 || this.finita || !!this.rivelazione?.attiva;
+    return this.pausa || this.pausaLab || this.ruota || this.morto || this.doni?.aperta || this.passaggio > 0 || this.finita || !!this.rivelazione?.attiva || !!this.negozio?.eAperto;
   }
 
   /**
@@ -639,7 +713,8 @@ export class Stanze extends Phaser.Scene {
    * (si riprende solo dal pulsante); dalla fine torna al titolo.
    */
   indietro(): boolean {
-    if (!this.pannelloFine.hidden) this.alTitolo();
+    if (this.negozio?.eAperto) this.negozio.chiudi();
+    else if (!this.pannelloFine.hidden) this.alTitolo();
     else if (!this.pausa) this.apriPausa();
     else if (!chiudiConferma(this.radice)) {
       if (this.impostazioni.eAperta) this.impostazioni.indietro();
@@ -690,6 +765,12 @@ export class Stanze extends Phaser.Scene {
     if (tipo === 'tesoro') registra('mappa-tesoro');
     if (tipo === 'sosta') registra('mappa-sosta');
     if (this.percorso.chiavi > 0) registra('oggetto-chiave');
+    // il Mondo 1 completo (4/12)
+    if (this.percorso.qui.elite) registra('mappa-elite');
+    if (this.rompibili.lacrime > 0) registra('oggetto-lacrima');
+    if (this.scelta === 'reliquiario' && this.doni.aperta) registra('oggetto-reliquiario');
+    if (this.percorso.amuleti.length) registra('oggetto-rosario');
+    for (const id of this.percorso.amuleti) registra(`amuleto-${id}`);
     if (this.colpiTirati > 0) registra('meccanica-attacco');
     if (this.grazia > 0) registra('meccanica-grazia');
     if (this.sorsiBevuti > 0) registra('meccanica-fiaschetta');
@@ -726,8 +807,34 @@ export class Stanze extends Phaser.Scene {
     this.attacco.lascia();
     this.anims.pauseAll();
     disegnaMinimappa(this.mappaPausa, this.mappa, this.percorso.corrente, null);
+    this.componiRosario();
     this.pannelloPausa.hidden = false;
     this.disponi();
+  }
+
+  /**
+   * Il Rosario nella pausa (4/12): i grani usati e un pulsante per ogni amuleto trovato, che lo accende o lo spegne. Sopra
+   * i grani si è in Peccato (danno subito doppio).
+   */
+  private componiRosario(): void {
+    const p = this.percorso, r = this.rosarioPausa;
+    r.hidden = p.amuleti.length === 0;
+    if (r.hidden) return r.replaceChildren();
+    const usati = p.graniUsati(), tot = ROSARIO_STANZE.grani;
+    const testa = this.scrittaPixel(`Rosario ${usati}/${tot}${p.peccato ? ' · Peccato' : ''}`, 'stanze-etichetta');
+    const tasti = p.amuleti.map((id) => {
+      const a = amuleto(id), acceso = p.ha(id);
+      const b = tastoUi(`${a.nome} ${a.grani}`, () => {
+        p.commutaAmuleto(id);
+        this.cambiaLuce();
+        this.componiRosario();
+        adattaScritte(this.radice);
+      }, 'piccolo');
+      b.setAttribute('aria-pressed', String(acceso));
+      return b;
+    });
+    r.replaceChildren(testa, ...tasti);
+    adattaScritte(r);
   }
 
   riprendi(): void {
@@ -833,9 +940,10 @@ export class Stanze extends Phaser.Scene {
       this.arsenale.sorsiGuadagnati = 0;
     }
     // la fiaschetta automatica: sotto la soglia si beve da sola, e il sorso cura una parte della salute massima in un secondo
-    const sorso = this.fiaschetta.aggiorna(dt, this.salute, this.saluteMassima, !this.morto);
+    // Patto di sangue: niente fiaschetta; Cuore avido: cura la metà (4/12)
+    const sorso = this.fiaschetta.aggiorna(dt, this.salute, this.saluteMassima, !this.morto && !this.percorso.ha('pattoDiSangue'));
     if (sorso > 0 && !this.morto) {
-      this.salute = Math.min(this.saluteMassima, this.salute + sorso * this.saluteMassima);
+      this.salute = Math.min(this.saluteMassima, this.salute + sorso * this.saluteMassima * (this.percorso.ha('cuoreAvido') ? AS.cuoreAvido.cura : 1));
       this.sorsiBevuti++;
     }
     // la Falce al potenziale ruba salute solo a salute piena: diventa salute in più (sotto il massimo il furto si perde)
@@ -847,6 +955,11 @@ export class Stanze extends Phaser.Scene {
     this.nemici.midollo = this.arsenale.unitaId('lamaDiLuce'); // Midollo Splendente: i ciechi si colpiscono tra loro
     const danno = this.nemici.aggiorna(dt, this.x, this.y, mezzaL, mezzaA);
     if (danno > 0) this.ferisci(danno);
+    // la Lucciola (4/12): ogni tanto abbaglia chi è vicino
+    if (this.percorso.ha('lucciola') && (this.attesaLucciola -= dt) <= 0) {
+      this.attesaLucciola = AS.lucciola.pausa;
+      this.abbagliaVicini(AS.lucciola.raggio, false);
+    }
     if (this.nemici.schivate > 0) {
       this.schivatePerfette += this.nemici.schivate;
       // Mano tesa: ogni schivata perfetta cura
@@ -876,6 +989,16 @@ export class Stanze extends Phaser.Scene {
     // tesoro e Sosta, la chiave sicura: camminando contro l'oggetto lo si usa
     if (this.percorso.fase === 'porte' && this.oggetto.visible && (!this.percorso.qui.ripulita || this.chiaveATerra())
       && Math.hypot(this.x - this.oggetto.x, this.y - this.oggetto.y) < STANZE_SPECIALI.tocco) this.usaOggetto();
+    // l'altare della Sosta (4/12): camminandoci contro si apre il negozio (poi bisogna allontanarsi per riaprirlo)
+    if (this.percorso.fase === 'porte' && this.altare.visible && !this.bot) {
+      const d = Math.hypot(this.x - this.altare.x, this.y - this.altare.y);
+      if (d < STANZE_SPECIALI.tocco && this.lontanoDallAltare) {
+        this.lontanoDallAltare = false;
+        this.comandi.lascia();
+        this.attacco.lascia();
+        this.negozio.apri();
+      } else if (d > STANZE_SPECIALI.tocco * 2) this.lontanoDallAltare = true;
+    }
     // le porte aperte: camminandoci contro si passa alla stanza accanto (il bot prima usa l'oggetto, se gli serve)
     if (this.percorso.fase === 'porte' && !this.porteBloccate && !(this.bot && this.oggettoDaUsare())) {
       let k = this.bot ? this.bot.scegliPorta(this.mappa, this.percorso.corrente, this.verso, this.porte.ricompense, this.arsenale.possedute.map((p) => p.arma), this.percorso.chiavi, this.percorso.candeleAccese) : this.porte.attraversata(this.x, this.y);
@@ -903,7 +1026,10 @@ export class Stanze extends Phaser.Scene {
     this.candela.setVisible(q.candela > 0).setTexture(q.candela === 2 ? SIMBOLO_CANDELA : CANDELA_SPENTA);
     if (q.candela > 0) this.mettiCandela();
     const s = this.percorso.qui, speciale = s.tipo === 'tesoro' || s.tipo === 'sosta', chiave = this.chiaveATerra();
-    this.oggetto.setVisible(speciale || chiave).setPosition(MISURA.larghezza / 2, MISURA.altezza / 2);
+    // nella Sosta (4/12): la fonte a sinistra, l'altare del negozio a destra
+    const d = s.tipo === 'sosta' ? SOSTA_NUMERI.distanza : 0;
+    this.oggetto.setVisible(speciale || chiave).setPosition(MISURA.larghezza / 2 - d, MISURA.altezza / 2);
+    this.altare.setVisible(s.tipo === 'sosta').setPosition(MISURA.larghezza / 2 + d, MISURA.altezza / 2);
     if (chiave) {
       this.oggetto.setTexture(SIMBOLO_CHIAVE).clearTint(); // la chiave sicura, a terra al centro (segnaposto: il simbolo ×3)
       return;
@@ -952,8 +1078,99 @@ export class Stanze extends Phaser.Scene {
       this.radice.classList.add('con-carte');
       this.comandi.lascia();
       this.attacco.lascia();
-      this.giriCarte = 1;
+      this.giriCarte = 0;
+      this.scelta = 'tesoro';
       this.mostraCarte(this.percorso.carteTesoro(), 'Un tesoro');
+    }
+  }
+
+  /** Il Martire (4/12): l'onda sacra di un colpo subito, che interrompe gli attacchi e consacra chi è vicino. */
+  private ondaMartire(): void {
+    this.abbagliaVicini(AS.martire.raggio, true);
+    this.effetti.reazione(this.x, this.y - COLPI.corpo, AS.martire.raggio, '#dcc07a', '#5a4a20', 0.35);
+  }
+
+  /** I nemici entro r: lo stato di Luce (Lucciola) o del Sacro con l'attacco interrotto (Martire). */
+  private abbagliaVicini(r: number, sacro: boolean): void {
+    const o = this.nemici.orda;
+    for (let j = 0; j < o.numero; j++) {
+      if (Math.hypot(o.x[j] - this.x, o.y[j] - this.y) > r + o.raggio[j]) continue;
+      this.arsenale.statoDaFuori(j, sacro ? CODICE_AFFINITA.sacro : CODICE_AFFINITA.luce, F.abilita);
+      if (sacro && !this.nemici.eCapo(j)) this.nemici.interrompi(j);
+    }
+  }
+
+  /** Il negozio della Sosta (4/12): applica la voce comprata e toglie le Lacrime. Potenziamento e Reliquiario aprono le carte. */
+  compra(v: VoceSosta): boolean {
+    const p = this.percorso, r = this.rompibili;
+    if (Math.floor(r.lacrime) < v.prezzo || (p.comprate[v.id] ?? 0) >= v.quante) return false;
+    if (v.id === 'pane' && this.salute >= this.saluteMassima) {
+      if (!this.bot) this.avvisa('La salute è già piena');
+      return false;
+    }
+    r.lacrime -= v.prezzo;
+    p.comprate[v.id] = (p.comprate[v.id] ?? 0) + 1;
+    if (v.id === 'pane') this.salute = Math.min(this.saluteMassima, this.salute + SOSTA_NUMERI.pane * this.saluteMassima * (p.ha('cuoreAvido') ? AS.cuoreAvido.cura : 1));
+    else if (v.id === 'sorso') {
+      p.sorsiComprati++;
+      this.ricalcola();
+      this.fiaschetta.sorsi = Math.min(this.fiaschetta.massimo, this.fiaschetta.sorsi + 1);
+    } else if (v.id === 'rimescolata') this.doni.aggiungiRimescolate(1);
+    else if (v.id === 'potenziamento') this.potenziamenti++;
+    else if (v.id === 'reliquiario') this.reliquiari++;
+    if (!this.bot) {
+      suona(v.id === 'pane' ? 'cura' : 'reliquiario');
+      vibra('leggera');
+    }
+    this.sim.compra(v.id);
+    if (v.id === 'potenziamento' || v.id === 'reliquiario') {
+      this.negozio.nascondi();
+      this.scelta = 'stanza';
+      this.giriCarte = 0;
+      this.dalNegozio = true;
+      if (!this.prossimaScelta()) {
+        this.dalNegozio = false;
+        if (!this.bot) this.negozio.apri();
+      }
+    }
+    return true;
+  }
+
+  /** Le Lacrime spese nella Sosta in questa Veglia. */
+  private lacrimeSpese(): number {
+    let n = 0;
+    for (const v of SOSTA) n += (this.percorso.comprate[v.id] ?? 0) * v.prezzo;
+    return n;
+  }
+
+  /** LAB: apre subito un Reliquiario (dopo le carte in corso, se ce ne sono). */
+  reliquiarioLab(): void {
+    this.reliquiari++;
+    if (this.doni.aperta) return;
+    this.scelta = 'stanza';
+    this.giriCarte = 0;
+    if (this.percorso.fase === 'lotta' || this.percorso.fase === 'attesa') this.percorso.fase = 'porte';
+    this.prossimaScelta();
+  }
+
+  /** LAB: apre il negozio della Sosta, ovunque si sia. */
+  negozioLab(): void {
+    this.comandi.lascia();
+    this.attacco.lascia();
+    this.negozio.apri();
+  }
+
+  /** LAB: dov'è l'altare della Sosta (per andarci contro). */
+  posizioneAltare(): { x: number; y: number } {
+    return { x: this.altare.x, y: this.altare.y };
+  }
+
+  /** Il bot nella Sosta: compra finché può, nell'ordine di BOT_STANZE.sosta. */
+  private botCompra(): void {
+    for (let giro = 0; giro < 10; giro++) {
+      const v = BOT_STANZE.sosta.map((id) => SOSTA.find((x) => x.id === id)!).find((x) => Math.floor(this.rompibili.lacrime) >= x.prezzo
+        && (this.percorso.comprate[x.id] ?? 0) < x.quante && (x.id !== 'pane' || this.salute < this.saluteMassima * BOT_STANZE.paneSotto));
+      if (!v || !this.compra(v)) return;
     }
   }
 
@@ -1027,16 +1244,23 @@ export class Stanze extends Phaser.Scene {
     this.attacco.lascia();
     this.sim.stanzaRipulita(this.percorso.stanza, this.salute);
     if (this.percorso.miniboss && !this.morto) {
-      // il Campanaro battuto: un sorso della fiaschetta (17/11) e Cera, oltre alle carte della porta scelta
+      // il Campanaro battuto: un sorso della fiaschetta (17/11), Cera e un Reliquiario (4/12), oltre alle carte della porta scelta
       this.fiaschetta.premio(CAMPANARO.premio.sorsi); // a fiaschetta piena si beve subito
       this.rompibili.cera += CAMPANARO.premio.cera;
+      this.reliquiari += RELIQUIARIO_STANZE.campanaro;
       suona('cura');
     }
-    this.mostraCarte(carte, 'Un nuovo dono');
+    // la stanza d'élite (4/12): dopo le carte, il Reliquiario (due con le Ossa d'élite)
+    if (this.percorso.qui.elite) this.reliquiari += this.percorso.ha('ossaDelite') ? AS.ossaDelite.reliquiari : ELITE_STANZE.reliquiari;
+    this.scelta = 'stanza';
+    this.mostraCarte(carte, 'Un nuovo dono', () => this.percorso.carte());
   }
 
-  /** Le carte da scegliere (a stanza ripulita, o il Reliquiario del tesoro); il bot sceglie da solo. */
-  private mostraCarte(carte: Dono[], titolo: string): void {
+  /**
+   * Le carte da scegliere (a stanza ripulita, il tesoro, un Reliquiario, un giro del potenziamento); il bot sceglie da solo.
+   * rimescola: le carte nuove se si rimescola (4/12; senza, la scelta non si rimescola).
+   */
+  private mostraCarte(carte: Dono[], titolo: string, rimescola: (() => Dono[]) | null = null): void {
     if (!carte.length) {
       this.dopoCarta(null);
       return;
@@ -1048,27 +1272,71 @@ export class Stanze extends Phaser.Scene {
       this.dopoCarta(d);
       return;
     }
-    suona('livello');
-    this.doni.mostraReliquiario(carte, (d) => this.dopoCarta(d), titolo);
+    suona(this.scelta === 'reliquiario' ? 'reliquiario' : 'livello');
+    this.doni.mostraReliquiario(carte, (d) => this.dopoCarta(d), titolo, rimescola);
     this.comparsa.suCarte([...this.radice.querySelectorAll<HTMLElement>('.doni-carta')], this.doni.zoomCarte, misureHud());
+  }
+
+  /** Apre la prossima scelta in attesa: un giro del potenziamento, un altro giro della ricompensa doppia, un Reliquiario. */
+  private prossimaScelta(): boolean {
+    let carte: Dono[] = [], titolo = '', rimescola: (() => Dono[]) | null = null;
+    if (this.potenziamenti > 0) {
+      this.potenziamenti--;
+      this.scelta = 'potenziamento';
+      carte = this.percorso.cartePotenziamento();
+      titolo = 'Un potenziamento';
+      rimescola = () => this.percorso.cartePotenziamento();
+    } else if (this.scelta === 'stanza' && this.giriCarte > 0) {
+      carte = this.percorso.carte(); // la ricompensa doppia: un altro giro di carte
+      titolo = 'Un altro dono';
+      rimescola = () => this.percorso.carte();
+    } else if (this.reliquiari > 0) {
+      this.reliquiari--;
+      this.scelta = 'reliquiario';
+      carte = this.percorso.carteReliquiario();
+      titolo = 'Un reliquiario';
+    }
+    if (!carte.length) return false;
+    this.ricalcola();
+    if (this.percorso.fase === 'porte') this.percorso.fase = 'carte';
+    this.radice.classList.add('con-carte');
+    this.comandi.lascia();
+    this.attacco.lascia();
+    this.mostraCarte(carte, titolo, rimescola);
+    return true;
   }
 
   private dopoCarta(d: Parameters<Percorso['scegli']>[0] | null): void {
     this.comparsa.ferma();
     this.radice.classList.remove('con-carte');
-    const chiave = this.percorso.chiave;
-    if (d) this.percorso.scegli(d);
-    else this.percorso.ripulita();
-    if (d && --this.giriCarte > 0) {
-      // la ricompensa doppia: un altro giro di carte
-      this.ricalcola();
-      this.percorso.fase = 'carte';
-      this.radice.classList.add('con-carte');
-      this.mostraCarte(this.percorso.carte(), 'Un altro dono');
-      return;
+    const chiave = this.percorso.chiave, scelta = this.scelta;
+    // le carte della stanza e del tesoro ripuliscono la stanza; Reliquiario, potenziamento e Sosta no (4/12)
+    if (d && (scelta === 'stanza' || scelta === 'tesoro')) this.percorso.scegli(d);
+    else if (d) this.percorso.applica(d);
+    else if (scelta === 'stanza' || scelta === 'tesoro') this.percorso.ripulita();
+    if (d?.tipo === 'potenziamento') this.potenziamenti += RELIQUIARIO_STANZE.potenziamento.giri;
+    if (d?.tipo === 'amuleto') {
+      if (this.bot && this.percorso.peccato) this.percorso.commutaAmuleto(d.amuleto.id); // il bot non va in Peccato
+      this.cambiaLuce(); // la Lanterna cieca e la Lucciola cambiano la luce
+    }
+    if (scelta === 'stanza' && d) this.giriCarte--;
+    if (scelta === 'stanza' && !d) this.giriCarte = 0;
+    if (this.prossimaScelta()) return;
+    this.scelta = 'stanza';
+    if (this.percorso.fase === 'carte') this.percorso.fase = 'porte'; // finite le scelte, le porte si aprono
+    if (this.dalNegozio) {
+      this.dalNegozio = false;
+      if (!this.bot) {
+        // dal negozio della Sosta: scelte le carte, si torna al negozio
+        this.ricalcola();
+        this.mostraPorte();
+        this.negozio.apri();
+        return;
+      }
     }
     if (!chiave && this.percorso.chiave) this.avvisa('La porta del capo è aperta'); // il Campanaro battuto: la chiave
     else if (d?.tipo === 'unione') this.avvisa(d.unione.nome);
+    else if (d?.tipo === 'amuleto') this.avvisa(d.amuleto.nome);
     this.mostraOggetto(); // il forziere del tesoro, aperto
     this.ricalcola();
     this.effetti.preparaFendente(this.attacco.raggio, this.attacco.ampiezza); // la carta può aver cambiato la Lanterna
@@ -1125,7 +1393,7 @@ export class Stanze extends Phaser.Scene {
       this.porte.chiudi(p.muri);
       return;
     }
-    this.porte.imposta(p.muri, p.ricompense, p.chiuse);
+    this.porte.imposta(p.muri, p.ricompense, p.chiuse, p.elite);
     this.porte.apri();
   }
 
@@ -1178,12 +1446,17 @@ export class Stanze extends Phaser.Scene {
   entraInStanza(i: number, da: Muro | null, ripresa = false): void {
     salvaScoperte(); // le scoperte del Compendio si scrivono sul dispositivo una volta per stanza
     if (!ripresa) this.percorso.qui.rotti = this.rompibili.rotti(); // la stanza che si lascia ricorda cosa è rotto
+    if (!ripresa) this.rompibili.raccogliLacrime(); // le Lacrime rimaste a terra, prima della fotografia
     // il punto di controllo (19/11): la Veglia si salva prima di entrare; riprendendola si rifà questo stesso ingresso
     const foto = this.fotografaVeglia(i, da);
     this.ultimaFoto = foto;
     if (this.ingressi++ === this.fotoDaTenere) (window as unknown as { __foto?: VegliaSalvata }).__foto = foto;
     if (!this.bot) salvaVeglia(foto);
     this.nemici.svuota();
+    // la stanza d'élite (4/12): i nemici nascono con più salute (Ossa d'élite: ancora di più)
+    const sm = this.mappa.stanze[i];
+    this.nemici.saluteElite = sm.elite && !sm.ripulita ? ELITE_STANZE.salute * (this.percorso.ha('ossaDelite') ? 1 + AS.ossaDelite.salute : 1) : 0;
+    this.lontanoDallAltare = true;
     this.percorso.entra(i);
     this.feriteIngresso = this.ferite;
     const s = this.percorso.qui;
@@ -1203,6 +1476,7 @@ export class Stanze extends Phaser.Scene {
     this.guardaY = da === 'alto' ? 1 : da === 'basso' || !da ? -1 : 0;
     // il Boss: le porte si sono chiuse alle spalle (mostraPorte); battuto Seth, dopo un attimo la fine del Mondo 1
     if (s.tipo === 'boss') this.attesaCapo = this.botVeloce ? 0 : PERCORSO.attesaCapo;
+    if (s.tipo === 'sosta' && this.bot) this.botCompra();
   }
 
   /**
@@ -1339,9 +1613,11 @@ export class Stanze extends Phaser.Scene {
   /** I contatori sotto la minimappa (Cera della Veglia e chiavi): si riscrivono solo quando cambiano. */
   private aggiornaContatori(): void {
     const [accese, tutte] = this.percorso.contaCandele();
-    const testo = `${this.rompibili.cera}|${this.percorso.chiavi}|${accese}`;
+    const lacrime = Math.floor(this.rompibili.lacrime);
+    const testo = `${this.rompibili.cera}|${this.percorso.chiavi}|${accese}|${lacrime}`;
     if (testo === this.contati) return;
     this.contati = testo;
+    this.numeroLacrime.textContent = String(lacrime);
     this.numeroCera.textContent = String(this.rompibili.cera);
     this.numeroChiavi.textContent = String(this.percorso.chiavi);
     this.numeroCandele.textContent = `${accese}/${tutte}`;
@@ -1366,6 +1642,8 @@ export class Stanze extends Phaser.Scene {
       usiAbilita: this.abilita.usi, livelloLanterna: this.percorso.livelloLanterna, arsenale: this.arsenale,
       doni: this.percorso.doniInGioco().filter((id) => this.percorso.passivi[id] > 0).map((id) => `${DONO[id].nome} ${this.percorso.passivi[id]}`),
       sudarioSecondi: this.sudarioSecondi, accecatiPolvere: this.nemici.accecatiPolvere,
+      mondo: { lacrime: Math.floor(this.rompibili.lacrime + this.lacrimeSpese()), lacrimeRimaste: Math.floor(this.rompibili.lacrime), elite: this.mappa.stanze.filter((x) => x.elite && x.ripulita).length,
+        amuleti: this.percorso.amuletiAccesi().map((id) => amuleto(id).nome), secondaCandela: this.percorso.secondaCandelaUsata },
       mosaici: { completato: this.vetrataNuova, frammenti: this.rompibili.frammentiCaduti, ceriAccesi: this.ceriAccesi, ceriSpenti: this.ceriSpenti, ceri: this.percorso.ceri, curaMano: Math.round(this.curaMano), dannoBrace: Math.round(this.arsenale.dannoFonti[F.brace]) },
     });
   }
@@ -1377,7 +1655,12 @@ export class Stanze extends Phaser.Scene {
     this.sim.stanzaRipulita(this.percorso.stanza, this.salute); // la battaglia contro Seth, per le simulazioni
     this.chiudiSim(true);
     if (this.botVeloce) return;
-    if (this.nemici.sethBattuto > 0) this.rompibili.cera += SETH.premio.cera; // il premio di Seth, con la Cera della Veglia
+    if (this.nemici.sethBattuto > 0) this.rompibili.cera += SETH.premio.cera + CERA_STANZE.mondo; // il premio di Seth e del Mondo completato (4/12)
+    if (!this.immortale) {
+      const sv = carica(); // i Mondi completati fanno crescere il budget dei Ceri (4/12)
+      sv.mondiCompletati++;
+      salva(sv);
+    }
     this.comandi.lascia();
     this.attacco.lascia();
     this.tastoPausa.hidden = true;
@@ -1386,6 +1669,7 @@ export class Stanze extends Phaser.Scene {
     if (cera > 0) righe.push(`Cera +${cera}`);
     for (const e of this.arsenale.possedute) righe.push(`${e.arma.nome} ${e.livello}`);
     for (const id of p.doniInGioco()) if (p.passivi[id]) righe.push(`${DONO[id].nome} ${p.passivi[id]}`);
+    for (const id of p.amuletiAccesi()) righe.push(amuleto(id).nome);
     this.pannelloFine.replaceChildren(
       this.scrittaPixel('Mondo 1 completato', 'stanze-titolo'),
       ...righe.map((t) => this.scrittaPixel(t, 'stanze-etichetta')),
@@ -1512,12 +1796,19 @@ export class Stanze extends Phaser.Scene {
 
   /** Il Bagliore allarga la luce del personaggio (BAGLIORE.luce); finito, torna com'era. */
   cambiaLuce(): void {
-    this.misureBuio = creaBuio(this, this.scale.width, this.scale.height, LUCE.raggio * (this.rompibili.bagliore > 0 ? BAGLIORE.luce : 1));
+    // nelle simulazioni veloci non si disegna niente: il buio non serve (e senza disegno non si può creare)
+    if (!this.botVeloce) this.misureBuio = creaBuio(this, this.scale.width, this.scale.height, LUCE.raggio * this.fattoreLuce());
     this.ricalcola();
   }
 
+  /** Quanto è grande la luce: il Bagliore la allarga, la Lanterna cieca la spegne quasi, la Lucciola la allarga (4/12). */
+  private fattoreLuce(): number {
+    const p = this.percorso;
+    return (this.rompibili && this.rompibili.bagliore > 0 ? BAGLIORE.luce : 1) * (p?.ha('lanternaCieca') ? AS.lanternaCieca.luce : 1) * (p?.ha('lucciola') ? 1 + AS.lucciola.luce : 1);
+  }
+
   private ridimensiona(): void {
-    this.misureBuio = creaBuio(this, this.scale.width, this.scale.height, LUCE.raggio * (this.rompibili && this.rompibili.bagliore > 0 ? BAGLIORE.luce : 1));
+    this.misureBuio = creaBuio(this, this.scale.width, this.scale.height, LUCE.raggio * this.fattoreLuce());
     this.controllaVerso();
     this.disponi();
   }
@@ -1563,7 +1854,13 @@ export class Stanze extends Phaser.Scene {
       tastoUi('Compendio', () => { this.pannelloPausa.hidden = true; this.compendio.apri(); }, 'piccolo'),
       tastoUi('Torna al titolo', () => conferma(this.pannelloPausa, 'Tornare al titolo? La Veglia resta salvata all\'ingresso di questa stanza.', 'Titolo', () => this.alTitolo()), 'piccolo'),
     );
-    this.pannelloPausa.append(this.scrittaPixel('Pausa', 'stanze-titolo'), this.mappaPausa, riprendi, riga);
+    this.rosarioPausa = document.createElement('div');
+    this.rosarioPausa.className = 'stanze-rosario';
+    this.pannelloPausa.append(this.scrittaPixel('Pausa', 'stanze-titolo'), this.mappaPausa, this.rosarioPausa, riprendi, riga);
+    // il negozio della Sosta (4/12)
+    this.negozio = new NegozioSosta(this.radice, () => this.rompibili.lacrime, (id) => this.percorso.comprate[id] ?? 0, (v) => this.compra(v), () => {
+      if (!this.fermo()) this.anims.resumeAll();
+    });
     this.impostazioni = new Impostazioni(this.radice, false, torna);
     this.come = new ComeSiGioca(this.radice, torna);
     this.compendio = new Compendio(this.radice, this, torna);
@@ -1583,7 +1880,8 @@ export class Stanze extends Phaser.Scene {
     this.numeroCera = document.createElement('span');
     this.numeroChiavi = document.createElement('span');
     this.numeroCandele = document.createElement('span');
-    for (const [disegno, numero] of [[GOCCIA, this.numeroCera], [CHIAVE_DISEGNO, this.numeroChiavi], [CANDELA_ICONA, this.numeroCandele]] as const) {
+    this.numeroLacrime = document.createElement('span');
+    for (const [disegno, numero] of [[LACRIMA_DISEGNO, this.numeroLacrime], [GOCCIA, this.numeroCera], [CHIAVE_DISEGNO, this.numeroChiavi], [CANDELA_ICONA, this.numeroCandele]] as const) {
       const riga = document.createElement('div'), icona = telaDisegno(disegno);
       icona.className = 'stanze-contatore-icona';
       icona.dataset.l = String(icona.width);
@@ -1672,6 +1970,7 @@ export class Stanze extends Phaser.Scene {
     this.impostazioni?.disponi();
     this.come?.disponi();
     this.compendio?.disponi();
+    this.negozio?.disponi();
     this.tutorial?.disponi();
   }
 
@@ -1688,6 +1987,11 @@ export class Stanze extends Phaser.Scene {
     if (this.morto && e.code !== 'KeyM') return;
     if (e.code === 'KeyP' || e.code === 'Escape') {
       if (this.radice.querySelector('.ui-conferma')) return; // la conferma si chiude da sola con Esc
+      if (this.negozio.eAperto) {
+        this.negozio.chiudi();
+        e.preventDefault();
+        return;
+      }
       if (this.impostazioni.eAperta) this.impostazioni.chiudi();
       else if (this.come.eAperta) this.come.chiudi();
       else if (this.compendio.eAperto) return; // il Compendio gestisce i suoi tasti

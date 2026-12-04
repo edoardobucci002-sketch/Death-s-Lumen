@@ -191,7 +191,8 @@ export class BotStanze {
     for (const d of carte) {
       const v = d.tipo === 'arma'
         ? d.arma.id === lanterna ? B.carte.lanterna : d.livello === 1 ? B.carte.ecoNuovo : B.carte.livelloEco
-        : d.tipo === 'passivo' ? (d.livello === 1 ? B.carte.donoNuovo : B.carte.livelloDono) : d.tipo === 'unione' ? B.carte.unione : 0;
+        : d.tipo === 'passivo' ? (d.livello === 1 ? B.carte.donoNuovo : B.carte.livelloDono) : d.tipo === 'unione' ? B.carte.unione
+          : d.tipo === 'amuleto' ? B.carte.amuleto : d.tipo === 'potenziamento' ? B.carte.potenziamento : 0;
       if (v > valore) {
         valore = v;
         migliore = d;

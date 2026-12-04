@@ -82,3 +82,32 @@ export const SBLOCCO_UNIONI = { impresa: 'Sconfiggi Seth' } as const;
 export const META_SIMULAZIONE = { meta: 3, max: 5 } as const;
 /** A metà Cappella si è sbloccata circa metà di armi e doni nuovi; completa, tutti. */
 export const OGGETTI_A_META: IdOggetto[] = ['lapide', 'rosarioSpezzato', 'chiodoDiBara', 'lacrimaDiLumen'];
+
+/*
+ * La meta del gioco a stanze (tappa del 4/12, dalla proposta del pivot «Meta»). Tutti i numeri di Claude, da rivedere.
+ * - I Ceri si comprano con la Cera come nel survivor (stessi livelli, stesso salvataggio), ma prima di ogni Veglia se ne
+ *   accendono solo alcuni: ogni livello acceso costa 1 punto del budget, che cresce con i Mondi completati.
+ * - Il Pegno: uno slot; scegli un'affinità e tra gli Echi d'inizio ce n'è sempre uno di quell'affinità.
+ * - La Cera: le gocce delle giare, il Campanaro, Seth e un premio per ogni Mondo completato.
+ */
+export const CERI_STANZE = {
+  budget: { base: 5, perMondo: 2, massimo: 35 }, // punti per i livelli accesi: 5 all'inizio, +2 per Mondo completato
+  // cosa fa un livello di ogni cero nelle stanze (dove il survivor parlava di anime: le Lacrime di Lumen)
+  testi: {
+    vita: '+5% salute massima',
+    forza: '+4% danno',
+    passo: '+3% velocità',
+    raccolto: '+10% distanza da cui le Lacrime volano verso di te',
+    rito: '−4% colpi per caricare l\'abilità', // proposta del pivot: «l'abilità si carica il 20% più in fretta» al 5° livello
+    anime: '+4% Lacrime di Lumen',
+    scelta: '+1 rimescolata ogni 2 livelli',
+  } as Record<IdCero, string>,
+} as const;
+
+export const PEGNO = {
+  costo: 150, // Cera per sbloccare lo slot del Pegno nella Cappella
+} as const;
+
+export const CERA_STANZE = {
+  mondo: 40, // premio per ogni Mondo completato, oltre a SETH.premio.cera
+} as const;

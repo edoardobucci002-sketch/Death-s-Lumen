@@ -968,6 +968,43 @@ const tipo = (id) => N.NEMICI.find((t) => t.id === id);
   conRiga(tp, 'Carte', (r) => inTesto(r.Note, 'Carte (effetto)', 'effetto di comparsa a {} fotogrammi al secondo', PE.carte.fps));
 }
 
+// --- Il Mondo 1 completo e la Cappella delle stanze (4/12) ---------------------------------------
+
+{
+  const RI = D('ricompense'), ME = D('meta'), RS = D('rosario');
+  const R = RI.RELIQUIARIO_STANZE, E = RI.ELITE_STANZE, L = RI.LACRIME;
+  const tm = tabella('| Il Mondo 1 completo |');
+  conRiga(tm, 'Reliquiario', (r) => inTesto(r.Numero, 'Reliquiario', '{} carte; {} amuleti; potenziamento doppio di {} giri da {} carte; {} dal Campanaro', R.carte, R.amuleti, R.potenziamento.giri, R.potenziamento.carte, R.campanaro));
+  conRiga(tm, 'Stanze d\'élite', (r) => inTesto(r.Numero, 'Stanze d\'élite', 'da {} a {} per Mondo, {}% per stanza adatta; nemici con salute ×{}; ondata in più di {} Ricaduti e {} Cantore; {} Reliquiario', E.minimo, E.massimo, pct(E.probabilita), E.salute, E.ondataInPiu.ricaduti, E.ondataInPiu.cantori, E.reliquiari));
+  conRiga(tm, 'Lacrime', (r) => inTesto(r.Numero, 'Lacrime', 'Ricaduto e Cantore {}, nemico d\'élite {}, Campanaro {}; volano da {} px a {} px al secondo', L.ricaduto, L.elite, L.campanaro, L.raccolta, L.volo));
+  vero('Lacrime', L.ricaduto === L.cantore, 'Ricaduto e Cantore lasciano Lacrime diverse: il GDD le scrive insieme');
+  conRiga(tm, 'Rosario', (r) => inTesto(r.Numero, 'Rosario', '{} grani; in Peccato il danno subito ×{}', RI.ROSARIO_STANZE.grani, 1 + RI.ROSARIO_STANZE.peccato));
+  const so = tabella('| Voce della Sosta |');
+  stessiNomi('Sosta', so, RI.SOSTA.map((v) => v.nome));
+  for (const v of RI.SOSTA) conRiga(so, v.nome, (r) => { inTesto(r.Prezzo, `${v.nome}: prezzo`, '{}', v.prezzo); inTesto(r['Quante volte'], `${v.nome}: quante`, '{}', v.quante); });
+  conRiga(so, 'Pane', (r) => inTesto(r['Cosa fa'], 'Pane', 'recuperi il {}%', pct(RI.SOSTA_NUMERI.pane)));
+  const am = tabella('| Amuleto nelle stanze |'), A = RI.AMULETI_STANZE_NUMERI;
+  stessiNomi('Amuleti nelle stanze', am, RS.AMULETI.map((a) => a.nome));
+  for (const a of RS.AMULETI) conRiga(am, a.nome, (r) => inTesto(r.Grani, `${a.nome}: grani`, '{}', a.grani));
+  const MOD = {
+    specchioRotto: [['Vantaggio', '+{} colpo', A.specchioRotto.colpi], ['Rovescio', '+{}% danno', pct(A.specchioRotto.dannoSubito)]],
+    lanternaCieca: [['Vantaggio', '+{}% danno', pct(A.lanternaCieca.danno)], ['Rovescio', 'luce al {}%', pct(A.lanternaCieca.luce)]],
+    cuoreAvido: [['Vantaggio', '+{}% Lacrime', pct(A.cuoreAvido.lacrime)], ['Rovescio', 'curano la {p}', A.cuoreAvido.cura]],
+    sangueFreddo: [['Vantaggio', 'sotto il {}% di salute, +{}% danno', pct(A.sangueFreddo.sotto), pct(A.sangueFreddo.danno)]],
+    martire: [['Vantaggio', 'onda sacra di {} px', A.martire.raggio], ['Rovescio', '−{}% salute massima', -pct(A.martire.salute)]],
+    danzaMacabra: [['Vantaggio', '+{}%', pct(A.danzaMacabra.finestra)], ['Rovescio', 'dura la {p}', A.danzaMacabra.durata]],
+    ceriGemelli: [['Vantaggio', 'dura +{}%', pct(A.ceriGemelli.durata)], ['Rovescio', 'servono {} colpi in più', A.ceriGemelli.colpi]],
+    lucciola: [['Vantaggio', 'luce +{}%; ogni {} s abbaglia chi è entro {} px', pct(A.lucciola.luce), A.lucciola.pausa, A.lucciola.raggio]],
+    ossaDelite: [['Vantaggio', 'danno {} Reliquiari', A.ossaDelite.reliquiari], ['Rovescio', '+{}% salute', pct(A.ossaDelite.salute)]],
+    pattoDiSangue: [['Vantaggio', 'cura {} di salute', A.pattoDiSangue.cura]],
+  };
+  for (const a of RS.AMULETI) conRiga(am, a.nome, (r) => { for (const [col, modello, ...attesi] of MOD[a.id]) inTesto(r[col], a.nome, modello, ...attesi); });
+  const ca = tabella('| La Cappella delle stanze |'), B = ME.CERI_STANZE.budget;
+  conRiga(ca, 'Budget', (r) => inTesto(r.Numero, 'Budget dei Ceri', '{} punti, +{} per Mondo completato, al massimo {}', B.base, B.perMondo, B.massimo));
+  conRiga(ca, 'Pegno', (r) => inTesto(r.Numero, 'Pegno', '{} Cera', ME.PEGNO.costo));
+  conRiga(ca, 'Cera del Mondo', (r) => inTesto(r.Numero, 'Cera del Mondo', '{}', ME.CERA_STANZE.mondo));
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`Controlli fatti: ${controlli}`);
 console.log(`Differenze: ${diff.length}`);

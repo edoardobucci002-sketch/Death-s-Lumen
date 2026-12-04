@@ -39,6 +39,8 @@ import { MAPPA, MINIMAPPA } from '../data/mappa';
 import { LIVELLO_ARMA_UNIONE_STANZE, UNIONI_STANZE } from '../data/unioni-stanze';
 import { livelloDonoUnione } from '../data/unioni';
 import { carica, salva } from './salvataggio';
+import { AMULETI, type IdAmuleto } from '../data/rosario';
+import { ROSARIO_STANZE } from '../data/ricompense';
 
 export type AttaccoCapo = 'rintocco' | 'carica' | 'chiamata';
 export type AttaccoSeth = 'falciata' | 'falci' | 'passo';
@@ -136,10 +138,9 @@ export class LabStanze {
     this.vaiAllaStanza(this.s.mappa.sosta);
   }
 
-  /** Porta il Lampionaio sull'oggetto della stanza (forziere o fonte): lo usa. */
+  /** Usa l'oggetto della stanza (forziere, fonte, la chiave a terra). */
   usaOggetto(): void {
-    this.s.x = MISURA.larghezza / 2;
-    this.s.y = MISURA.altezza / 2;
+    this.s.usaOggetto();
   }
 
   vaiAllIngresso(): void {
@@ -776,5 +777,69 @@ export class LabStanze {
   /** Ultimo cero: accende n ceri (fino al massimo del dono). */
   ceri(n: number): void {
     this.s.percorso.ceri = Math.max(0, Math.min(3 * this.s.percorso.passivi.ultimoCero, n));
+  }
+
+  // ——— Il Mondo 1 completo (4/12): Reliquiario, stanze d'élite, Lacrime e Sosta, Rosario, Seconda candela ———
+
+  /** Lo stato del Mondo 1 per la scheda del LAB. */
+  mondo(): { lacrime: number; elite: number; eliteRipulite: number; qui: boolean; amuleti: string[]; grani: string; peccato: boolean; candela: string; pegno: string; rimescolate: number } {
+    const s = this.s, p = s.percorso, st = s.mappa.stanze;
+    return {
+      lacrime: Math.floor(s.rompibili.lacrime), elite: st.filter((x) => x.elite).length, eliteRipulite: st.filter((x) => x.elite && x.ripulita).length,
+      qui: p.qui.elite, amuleti: p.amuleti.map((id) => `${AMULETI.find((a) => a.id === id)!.nome}${p.ha(id) ? '' : ' (spento)'}`),
+      grani: `${p.graniUsati()}/${ROSARIO_STANZE.grani}`, peccato: p.peccato,
+      candela: !p.secondaCandela ? 'spenta' : p.secondaCandelaUsata ? 'già usata' : 'pronta', pegno: p.pegno || 'nessuno', rimescolate: s.doni.rimaste,
+    };
+  }
+
+  /** Va nella stanza d'élite più vicina non ancora ripulita (o nella prima). */
+  vaiAllElite(): void {
+    const st = this.s.mappa.stanze;
+    let i = st.findIndex((x) => x.elite && !x.ripulita);
+    if (i < 0) i = st.findIndex((x) => x.elite);
+    if (i >= 0) this.vaiAllaStanza(i);
+  }
+
+  /** Apre un Reliquiario adesso. */
+  reliquiario(): void {
+    this.s.reliquiarioLab();
+  }
+
+  /** +n Lacrime di Lumen. */
+  lacrime(n: number): void {
+    this.s.rompibili.lacrime += n;
+  }
+
+  /** Apre il negozio della Sosta, ovunque si sia. */
+  negozio(): void {
+    this.s.negozioLab();
+  }
+
+  /** Dà un amuleto (acceso), o lo toglie se c'è già. */
+  amuleto(id: IdAmuleto): void {
+    const p = this.s.percorso, k = p.amuleti.indexOf(id);
+    if (k >= 0) {
+      p.amuleti.splice(k, 1);
+      const j = p.amuletiSpenti.indexOf(id);
+      if (j >= 0) p.amuletiSpenti.splice(j, 1);
+    } else p.amuleti.push(id);
+    this.s.cambiaLuce();
+  }
+
+  /** Accende o spegne la Seconda candela per questa Veglia (e la rende di nuovo pronta). */
+  secondaCandela(): void {
+    const p = this.s.percorso;
+    p.secondaCandela = !p.secondaCandela;
+    p.secondaCandelaUsata = false;
+  }
+
+  /** Il Pegno di questa Veglia (vale per gli Echi d'inizio non ancora offerti). */
+  pegno(aff: IdAffinita | ''): void {
+    this.s.percorso.pegno = aff;
+  }
+
+  /** +1 rimescolata. */
+  rimescolata(): void {
+    this.s.doni.aggiungiRimescolate(1);
   }
 }

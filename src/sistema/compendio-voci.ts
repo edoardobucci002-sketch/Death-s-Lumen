@@ -20,6 +20,9 @@ import { MAPPA, STANZE_SPECIALI } from '../data/mappa';
 import { FIASCHETTA } from '../data/sopravvivenza';
 import { CAMPI_GLOSSARIO, nomeCampo, rigaLivello } from '../data/glossario';
 import { CATEGORIE, GLOSSARIO, MECCANICHE, NEMICI_TESTI, type IdCategoria } from '../data/compendio';
+import { AMULETI_STANZE, ELITE_STANZE, LACRIME, RELIQUIARIO_STANZE, ROSARIO_STANZE, SOSTA } from '../data/ricompense';
+import { AMULETI } from '../data/rosario';
+import { CERA_STANZE, CERI_STANZE, PEGNO, SECONDA_CANDELA } from '../data/meta';
 
 export interface Voce {
   id: string;
@@ -278,7 +281,12 @@ export function creaVoci(): Voce[] {
   v({ id: 'mappa-affinita', categoria: 'mappa', nome: 'Stanza d\'affinità', sprite: { chiave: MEDAGLIONE.luce, tag: ['idle'] }, apertura: 'Il medaglione sopra la porta mostra un\'affinità.', righe: [['Carte', 'Echi nuovi e livelli degli Echi di quell\'affinità; dalla Luce anche livelli della Lanterna']] });
   v({ id: 'mappa-dono', categoria: 'mappa', nome: 'Stanza del dono', sprite: { chiave: 'Porta_Dono', tag: ['idle'] }, apertura: 'Sopra la porta, il medaglione del dono.', righe: [['Carte', `doni (${DONI.length} possibili)`]] });
   v({ id: 'mappa-tesoro', categoria: 'mappa', nome: 'Tesoro', apertura: 'In un vicolo cieco, dietro una porta chiusa a chiave.', righe: [['Forziere', `${STANZE_SPECIALI.tesoro.carte} carte di grado ${STANZE_SPECIALI.tesoro.gradi.map(nomeGrado).join(' o ')}: camminaci sopra per aprirlo`]] });
-  v({ id: 'mappa-sosta', categoria: 'mappa', nome: 'Sosta', apertura: 'L\'ultima stanza prima del capo.', righe: [['Fonte', 'camminaci sopra: riempie la fiaschetta']] });
+  v({ id: 'mappa-sosta', categoria: 'mappa', nome: 'Sosta', apertura: 'L\'ultima stanza prima del capo.', righe: [['Fonte', 'camminaci sopra: riempie la fiaschetta'], ['Altare', 'il negozio: spendi le Lacrime di Lumen'], ...SOSTA.map((x) => [x.nome, `${x.prezzo} Lacrime: ${x.testo.charAt(0).toLowerCase()}${x.testo.slice(1)}`] as [string, string])] });
+  v({
+    id: 'mappa-elite', categoria: 'mappa', nome: 'Stanza d\'élite', alias: ['élite'], apertura: 'Un teschio rosso sopra il medaglione della porta.',
+    testo: 'Dentro i nemici sono più forti e hanno un anello d\'oro ai piedi; arriva un\'ondata in più. Ripulita, dopo le carte della sua ricompensa c\'è un Reliquiario.',
+    righe: [['Salute dei nemici', `+${pc(ELITE_STANZE.salute - 1)}`], ['Ondata in più', `${ELITE_STANZE.ondataInPiu.ricaduti} Ricaduti e ${ELITE_STANZE.ondataInPiu.cantori} Cantore`], ['Quante', `da ${ELITE_STANZE.minimo} a ${ELITE_STANZE.massimo} per Mondo, mai attaccate`], ['Premio', `${ELITE_STANZE.reliquiari} Reliquiario`]],
+  });
   v({ id: 'mappa-capo', categoria: 'mappa', nome: 'Stanza del capo', apertura: 'Stanza doppia in fondo alla mappa: entrato, le porte si chiudono alle spalle.', righe: [['Si apre', 'con la chiave del Campanaro'], ['Dentro', Z.nome]] });
   v({ id: 'mappa-chiusa', categoria: 'mappa', nome: 'Porta chiusa a chiave', apertura: 'Porta sempre a un vicolo cieco, mai sulla strada per il capo.', righe: [['Si apre', 'con una chiave (tasto «Apri» davanti alla porta, o E)'], ['Dietro', `il Tesoro, oppure una stanza con la ricompensa doppia (${PE.giriDoppia} giri di carte)`], ['Quante', `da ${M.serrate.minimo} a ${M.serrate.massimo} per Mondo`]] });
   v({ id: 'mappa-candele', categoria: 'mappa', nome: 'Porta delle candele', apertura: 'Esclusiva del Lampionaio: solo la sua Lanterna accende le candele.', righe: [['Quando c\'è', `nel ${pc(M.candele.probabilita)} delle Veglie`], ['Candele', `${M.candele.quante}, in stanze diverse, vicino ai muri: colpiscile con la Lanterna`], ['Dietro', `una stanza con la ricompensa doppia (${PE.giriDoppia} giri di carte)`]] });
@@ -290,6 +298,26 @@ export function creaVoci(): Voce[] {
     v({ id: `oggetto-${t.id}`, categoria: 'oggetti', nome: t.id === 'lanterna' ? 'Lanterna a terra' : t.nome, sprite: { chiave: t.sprite, tag: ['idle'] }, apertura: 'Si rompe colpendola; finché è in piedi fa da ostacolo.', righe: [['Contiene', contiene || '—'], ['Per stanza', `da ${RS.quanti.min} a ${RS.quanti.max} oggetti da rompere`]] });
   }
   v({ id: 'oggetto-chiave', categoria: 'oggetti', nome: 'Chiave', sprite: { chiave: 'Chiave', tag: ['idle'] }, apertura: 'Apre una porta chiusa a chiave.', righe: [['Da dove', `urne e giare (${pc(RS.chiave)}), e la chiave sicura: la ricompensa di una stanza lontana dall'ingresso`]] });
+  v({ id: 'oggetto-lacrima', categoria: 'oggetti', nome: 'Lacrime di Lumen', alias: ['Lacrime', 'Lacrima'], apertura: 'Le gocce azzurre che lasciano i nemici battuti: la moneta della Sosta.', testo: 'Volano verso di te quando sei vicino, e tutte insieme quando la stanza è ripulita. Si spendono all\'altare della Sosta; a fine Veglia si perdono.', righe: [['Ricaduto, Cantore', `${LACRIME.ricaduto}`], ['Nemico d\'élite', `${LACRIME.elite}`], ['Campanaro', `${LACRIME.campanaro}`]] });
+  v({
+    id: 'oggetto-reliquiario', categoria: 'oggetti', nome: 'Reliquiario', apertura: `${RELIQUIARIO_STANZE.carte} carte speciali.`,
+    testo: 'Un\'Unione se è pronta, gli amuleti del Rosario che non hai ancora e il potenziamento doppio: scegli due volte un\'arma o un dono che hai, e sale di un livello.',
+    righe: [['Da dove', 'stanze d\'élite, il Campanaro, l\'altare della Sosta'], ['Amuleti', `${RELIQUIARIO_STANZE.amuleti} (uno se c\'è l\'Unione)`]],
+  });
+  v({
+    id: 'oggetto-rosario', categoria: 'oggetti', nome: 'Rosario', alias: ['Peccato', 'amuleti', 'grani'], apertura: `${ROSARIO_STANZE.grani} grani per gli amuleti accesi.`,
+    testo: 'Ogni amuleto dà un vantaggio e ha un rovescio, e occupa i suoi grani. Nella pausa li accendi e li spegni toccandoli. Se gli amuleti accesi chiedono più grani di quanti ne hai sei in Peccato: subisci il doppio del danno.',
+    righe: [['Grani', `${ROSARIO_STANZE.grani}`], ['Peccato', `danno subito × ${1 + ROSARIO_STANZE.peccato}`]],
+  });
+  for (const a of AMULETI) {
+    const t = AMULETI_STANZE[a.id];
+    v({ id: `amuleto-${a.id}`, categoria: 'oggetti', nome: a.nome, sottotitolo: `Amuleto · ${a.grani} ${a.grani === 1 ? 'grano' : 'grani'}`, sprite: { chiave: `Icona_Amuleto_${a.id}`, tag: ['idle'] }, apertura: t.vantaggio, righe: [['Rovescio', t.rovescio === 'Nessuno.' ? 'nessuno' : t.rovescio]] });
+  }
+  v({
+    id: 'oggetto-cappella', categoria: 'oggetti', nome: 'Cappella', alias: ['Ceri', 'Cero', 'Pegno', 'Seconda candela'], apertura: 'Dal titolo: la Cera che riporti accende i Ceri.',
+    testo: `Ogni livello di un Cero si compra con la Cera. Prima della Veglia accendi solo alcuni livelli: ognuno vale un punto, e i punti crescono di ${CERI_STANZE.budget.perMondo} a ogni Mondo completato. Il Pegno sceglie un'affinità che trovi di sicuro tra gli Echi d'inizio; la Seconda candela ti rialza una volta per Veglia.`,
+    righe: [['Punti all\'inizio', `${CERI_STANZE.budget.base}`], ['Pegno', `${PEGNO.costo} Cera`], ['Seconda candela', `${SECONDA_CANDELA.costo} Cera, ti rialzi con il ${pc(SECONDA_CANDELA.salute)} della salute`]],
+  });
   v({ id: 'oggetto-frammento', categoria: 'oggetti', nome: 'Frammento', alias: ['frammenti'], sprite: { chiave: 'Frammento', tag: ['idle'] }, apertura: `${FRAMMENTI.perReliquiario} frammenti completano un mosaico.`, righe: [['Da dove', `le urne, dopo la tua prima caduta`]] });
   v({
     id: 'oggetto-mosaici', categoria: 'oggetti', nome: 'Mosaici e Vetrate', alias: ['mosaico', 'Vetrata'], sprite: { chiave: MOSAICI_STANZE[0].arte, tag: ['idle'] },
@@ -309,7 +337,7 @@ export function creaVoci(): Voce[] {
     'meccanica-echi': [['Al massimo', `${PE.echi} Echi, più la Lanterna`], ['Livelli', '5, il quinto è il Potenziale ★']],
     'meccanica-carte': [['Carte', `${PE.quanteCarte} per stanza ripulita`]],
     'meccanica-devozione': [['Reazioni', `× ${D.reazione.map(num).join(' / ')} con 1 / 2 / 3 armi`]],
-    'meccanica-cera': [['Campanaro', `${K.premio.cera}`], ['Capo del Mondo 1', `${Z.premio.cera}`], ['Mosaico già fatto', `${MOSAICI.cera}`]],
+    'meccanica-cera': [['Campanaro', `${K.premio.cera}`], ['Capo del Mondo 1', `${Z.premio.cera}`], ['Mondo completato', `${CERA_STANZE.mondo}`], ['Mosaico già fatto', `${MOSAICI.cera}`]],
   };
   for (const m of MECCANICHE) v({ id: m.id, categoria: 'meccaniche', nome: m.nome, sottotitolo: m.inglese ? `Meccanica (${m.inglese})` : 'Meccanica', apertura: m.apertura, testo: m.testo, righe: numeriMeccaniche[m.id] ?? [] });
 

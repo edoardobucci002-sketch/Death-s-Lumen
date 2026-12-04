@@ -21,6 +21,7 @@ import { Caso } from '../sistema/caso';
 import { caricaVeglia, cancellaVeglia } from '../sistema/veglia-salvata';
 import { Impostazioni } from '../sistema/impostazioni';
 import { ComeSiGioca } from '../sistema/come-si-gioca';
+import { CappellaStanze } from '../sistema/cappella-stanze';
 import { Presentazione } from '../sistema/presentazione';
 import { Compendio } from '../sistema/compendio';
 import { presentazioneVista, segnaPresentazione } from '../sistema/tutorial';
@@ -34,6 +35,7 @@ export class Titolo extends Phaser.Scene {
   private ruota!: HTMLElement;
   private impostazioni!: Impostazioni;
   private come!: ComeSiGioca;
+  private cappella!: CappellaStanze; // la Cappella delle stanze (4/12)
   private presentazione!: Presentazione;
   compendio!: Compendio; // pubblico per il LAB e le prove
   private giocatore!: Phaser.GameObjects.Sprite;
@@ -79,6 +81,7 @@ export class Titolo extends Phaser.Scene {
     this.principale.className = 'titolo-colonna';
     this.impostazioni = new Impostazioni(this.radice, true, () => this.torna(), { cancellato: () => this.componi() });
     this.come = new ComeSiGioca(this.radice, () => this.torna());
+    this.cappella = new CappellaStanze(this.radice, () => this.torna());
     this.presentazione = new Presentazione(this.radice, this, () => this.torna());
     this.compendio = new Compendio(this.radice, this, () => this.torna());
     this.ruota = avvisoRuota();
@@ -160,6 +163,7 @@ export class Titolo extends Phaser.Scene {
     const altri = document.createElement('div');
     altri.className = 'titolo-secondari';
     altri.append(
+      tastoScritta('Cappella', () => this.apri(() => this.cappella.apri()), 'secondario piccolo'),
       tastoScritta('Il Lampionaio', () => this.apri(() => this.presentazione.apri(null)), 'secondario piccolo'),
       tastoScritta('Compendio', () => this.apri(() => this.compendio.apri()), 'secondario piccolo'),
       tastoScritta('Come si gioca', () => this.apri(() => this.come.apri()), 'secondario piccolo'),
@@ -214,14 +218,16 @@ export class Titolo extends Phaser.Scene {
     else if (this.come.eAperta) this.come.chiudi();
     else if (this.presentazione.eAperta) this.presentazione.chiudi();
     else if (this.compendio.eAperto) this.compendio.chiudi();
+    else if (this.cappella.eAperta) this.cappella.chiudi();
     else return false;
     return true;
   }
 
   /** Per il Laboratorio e le prove: apre una delle finestre del titolo. */
-  labApri(cosa: 'impostazioni' | 'come' | 'presentazione' | 'compendio'): void {
+  labApri(cosa: 'impostazioni' | 'come' | 'presentazione' | 'compendio' | 'cappella'): void {
     this.indietro();
     if (cosa === 'impostazioni') this.apri(() => this.impostazioni.apri());
+    else if (cosa === 'cappella') this.apri(() => this.cappella.apri());
     else if (cosa === 'compendio') this.apri(() => this.compendio.apri());
     else if (cosa === 'come') this.apri(() => this.come.apri());
     else this.apri(() => this.presentazione.apri(null));
@@ -254,6 +260,7 @@ export class Titolo extends Phaser.Scene {
     this.come.disponi();
     this.presentazione.disponi();
     this.compendio.disponi();
+    this.cappella.disponi();
   }
 
   /** Frecce su e giù: si passa da un pulsante all'altro della finestra in vista; Esc chiude le finestre. */

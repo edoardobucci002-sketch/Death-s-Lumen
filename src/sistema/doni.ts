@@ -85,12 +85,26 @@ export class Doni {
     this.rimescola.addEventListener('click', () => {
       if (this.rimescolate <= 0) return;
       this.rimescolate--;
-      this.estrai();
+      if (this.rimescolaStanze) {
+        // gioco a stanze (4/12): le carte nuove le pesca il percorso, dalla stessa fonte
+        this.carte = this.rimescolaStanze();
+        this.disegnaCarte(true);
+      } else this.estrai();
     });
     this.radice.querySelector('.doni-aiuto')!.addEventListener('click', () => this.legenda());
     contenitore.append(this.radice);
     window.addEventListener('keydown', this.tasto);
     window.addEventListener('resize', this.ridimensiona);
+  }
+
+  /** Gioco a stanze (4/12): la scelta aperta si può rimescolare; queste sono le carte nuove (null: non si rimescola). */
+  rimescolaStanze: (() => Dono[]) | null = null;
+  /** Gioco a stanze (4/12): amuleti e potenziamento con i testi delle stanze. */
+  stanze = false;
+
+  /** Le rimescolate rimaste (gioco a stanze: le dà il Cero della scelta e le vende la Sosta). */
+  get rimaste(): number {
+    return this.rimescolate;
   }
 
   /** Rimescolate in più per tutta la veglia (Cero della scelta). */
@@ -137,13 +151,14 @@ export class Doni {
   }
 
   /** Il reliquiario: le carte sono già scelte (amuleti e potenziamento), niente rimescolate. Titolo: per il gioco a stanze. */
-  mostraReliquiario(carte: Dono[], scegli: (d: Dono) => void, titolo?: string): void {
+  mostraReliquiario(carte: Dono[], scegli: (d: Dono) => void, titolo?: string, rimescola: (() => Dono[]) | null = null): void {
     this.diRiti = false;
     this.scegli = scegli;
     this.carte = carte;
     this.radice.hidden = false;
     this.titolo = titolo ?? null;
-    this.disegnaCarte(false);
+    this.rimescolaStanze = rimescola;
+    this.disegnaCarte(!!rimescola && this.rimescolate > 0);
   }
 
   /** Sceglie da sola la prima carta (prove automatiche). */
@@ -242,7 +257,7 @@ export class Doni {
 
   private carta(d: Dono, n: number): HTMLElement {
     const r = this.rosario();
-    const sc = schedaDono(d, { armi: this.arsenale.possedute.map((p) => p.arma), graniUsati: r.usati, graniTotali: r.totale, doni: this.passivi, unioni: r.unioni, scoperte: r.scoperte, metaRaccolta: r.metaRaccolta, numeriArma: this.numeriArma });
+    const sc = schedaDono(d, { armi: this.arsenale.possedute.map((p) => p.arma), graniUsati: r.usati, graniTotali: r.totale, doni: this.passivi, unioni: r.unioni, scoperte: r.scoperte, metaRaccolta: r.metaRaccolta, numeriArma: this.numeriArma, stanze: this.stanze });
     const b = document.createElement('button');
     b.type = 'button';
     const grado = gradoCarta(d), aspetto: AspettoCarta = d.tipo === 'unione' ? 'unione' : grado; // la carta Unione ha il suo aspetto (19/11)

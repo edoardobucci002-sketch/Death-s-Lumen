@@ -461,7 +461,7 @@ p.hud-pannello-testo { white-space: pre-line; line-height: 1.25; font-family: va
 #interfaccia .stanze-tasto:active { transform: translateY(2px); }
 #interfaccia .ui-interruttore[aria-pressed='false'] { border-color: var(--linea); filter: brightness(0.75); }
 /* le finestre (impostazioni, come si gioca, presentazione): sopra tutto, il contenuto scorre se non ci sta */
-.ui-impostazioni, .ui-come, .ui-presentazione { z-index: 7; gap: 16px; padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 16px); box-sizing: border-box; overflow-y: auto; touch-action: pan-y; justify-content: safe center; }
+.ui-impostazioni, .ui-come, .ui-presentazione, .ui-sosta, .ui-cappella { z-index: 7; gap: 16px; padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 16px); box-sizing: border-box; overflow-y: auto; touch-action: pan-y; justify-content: safe center; }
 .ui-griglia { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .ui-nota { color: var(--accento); }
 .ui-come-righe { display: grid; gap: 10px; max-width: 760px; width: 100%; }
@@ -493,7 +493,7 @@ p.hud-pannello-testo { white-space: pre-line; line-height: 1.25; font-family: va
   #interfaccia .stanze-tasto.primario { min-height: 48px; }
   .ui-come-riga { grid-template-columns: minmax(0, 10em) minmax(0, 1fr); padding-bottom: 4px; }
   .ui-come-righe { gap: 4px; }
-  .ui-impostazioni, .ui-come, .ui-presentazione { gap: 10px; }
+  .ui-impostazioni, .ui-come, .ui-presentazione, .ui-sosta, .ui-cappella { gap: 10px; }
   .ui-presentazione-corpo { gap: 14px; }
   .ui-presentazione-colonna { gap: 8px; }
 }
@@ -539,4 +539,24 @@ p.hud-pannello-testo { white-space: pre-line; line-height: 1.25; font-family: va
   .cmp-corpo { gap: 8px; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.1fr) minmax(0, 2.2fr); }
   .cmp-scheda { padding: 8px 10px; gap: 6px; }
   .cmp-categoria, .cmp-voce { padding: 2px 8px; }
+}
+/* il negozio della Sosta (4/12): una voce per riga, il pulsante con il prezzo e la spiegazione accanto */
+.ui-sosta-elenco { display: grid; gap: 8px; max-width: 760px; width: 100%; }
+.ui-sosta-voce { display: grid; grid-template-columns: minmax(0, 17em) minmax(0, 1fr); gap: 14px; align-items: center; }
+#interfaccia .stanze-tasto:disabled { filter: brightness(0.5); cursor: default; }
+/* il Rosario nella pausa (4/12): un pulsante per amuleto, spento se è spento */
+.stanze-rosario { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 90vw; }
+#interfaccia .stanze-rosario .stanze-tasto[aria-pressed='false'] { filter: brightness(0.55); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .ui-sosta-elenco { gap: 4px; }
+  .ui-sosta-voce { grid-template-columns: minmax(0, 14em) minmax(0, 1fr); gap: 10px; }
+}
+/* la Cappella delle stanze (4/12): una riga per Cero, con nome e livelli, «−», «+», «Compra» e la spiegazione */
+.ui-cappella-elenco { display: grid; gap: 8px; max-width: 980px; width: 100%; }
+.ui-cappella-voce { display: grid; grid-template-columns: minmax(0, 12em) auto auto auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.ui-cappella-voce:nth-last-child(-n+2) { grid-template-columns: minmax(0, 12em) auto minmax(0, 1fr); }
+#interfaccia .ui-cappella-voce .stanze-tasto.piccolo { padding: 6px 12px; min-width: 44px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .ui-cappella-elenco { gap: 4px; }
+  .ui-cappella-voce { gap: 6px; }
 }

@@ -18,7 +18,8 @@ import { Chiazze } from './chiazze';
 import type { Effetti } from './effetti';
 import { MOSAICI_STANZE } from '../data/mosaici';
 import { Mosaico } from './mosaico';
-import { CERA_GOCCIA, CHIAVE_OGGETTO, FRAMMENTO, Oggetti } from './oggetti';
+import { CERA_GOCCIA, CHIAVE_OGGETTO, FRAMMENTO, LACRIMA, Oggetti } from './oggetti';
+import { LACRIME } from '../data/ricompense';
 import type { Orda } from './orda';
 import { Rompibili } from './rompibili';
 import { carica, salva } from './salvataggio';
@@ -43,6 +44,12 @@ export class RompibiliStanza {
   /** Il mosaico è completo: la scena accende la Vetrata o dà la Cera (19/11). */
   completo: () => void = () => {};
   cera = 0; // gocce raccolte in questa Veglia
+  /** Lacrime di Lumen (4/12): la valuta della Sosta, raccolte in questa Veglia (con i decimali dei moltiplicatori). */
+  lacrime = 0;
+  /** Quanto vale una Lacrima raccolta (Cero delle anime, Cuore avido): la scena lo aggiorna. */
+  valoreLacrima = 1;
+  /** Da quanti px le Lacrime volano verso il personaggio (la scena lo aggiorna: a stanza ripulita tutte). */
+  raggioLacrime: number = LACRIME.raccolta;
   chiavi = 0; // chiavi raccolte e non ancora passate al percorso (la scena le prende a ogni passo)
   forzaChiave = false; // LAB: il prossimo vaso (urna o giara) lascia sempre una chiave
   frammenti = 0; // pezzi del mosaico accesi
@@ -88,6 +95,7 @@ export class RompibiliStanza {
    */
   nuovaStanza(seme: number, rotti = 0, quanti: { min: number; max: number } | null = ROMPIBILI_STANZE.quanti): void {
     this.rompibili.svuota();
+    this.raccogliLacrime();
     this.oggetti.svuota();
     this.chiazze.svuota();
     const R = ROMPIBILI_STANZE, S = MISURA, a = areaCamminabile(), caso = new Caso(seme);
@@ -132,7 +140,7 @@ export class RompibiliStanza {
   aggiorna(dt: number, x: number, y: number, mezzaL: number, mezzaA: number, raggioCorpo: number): void {
     this.rompibili.aggiorna(x, y, mezzaL, mezzaA);
     this.chiazze.aggiorna(dt);
-    this.oggetti.aggiorna(dt, x, y - COLPI.corpo, BASE.raccolta * ROMPIBILI_STANZE.raccolta, this.raccogli);
+    this.oggetti.aggiorna(dt, x, y - COLPI.corpo, BASE.raccolta * ROMPIBILI_STANZE.raccolta, this.raccogli, this.raggioLacrime);
     if (this.bagliore > 0) {
       this.bruciaAlTocco(x, y, raggioCorpo);
       if ((this.bagliore -= dt) <= 0) {
@@ -226,12 +234,25 @@ export class RompibiliStanza {
       suona('cera');
     } else if (tipo === FRAMMENTO) {
       this.frammento();
+    } else if (tipo === LACRIMA) {
+      this.lacrime += this.valoreLacrima;
+      suona('anima');
     } else if (tipo === CHIAVE_OGGETTO) {
       this.chiavi++;
       suona('vetro');
       vibra('leggera');
     }
   };
+
+  /** Le Lacrime rimaste a terra non si perdono: si raccolgono uscendo dalla stanza (4/12). */
+  raccogliLacrime(): void {
+    this.lacrime += this.oggetti.togliTipo(LACRIMA) * this.valoreLacrima;
+  }
+
+  /** Un nemico battuto lascia n Lacrime di Lumen intorno a (x, y) (4/12). */
+  lasciaLacrime(x: number, y: number, n: number): void {
+    for (let k = 0; k < n; k++) this.oggetti.aggiungi(LACRIMA, x + (k - (n - 1) / 2) * ROMPIBILI.dispersione, y - (k % 2) * 4);
+  }
 
   /** Un oggetto rompibile lascia ciò che contiene (come nel survivor). */
   private rotto = (tipo: number, x: number, y: number): void => {

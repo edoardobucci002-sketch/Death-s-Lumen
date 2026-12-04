@@ -58,13 +58,14 @@ import * as progressione from '../data/progressione';
 import * as rarita from '../data/rarita';
 import * as rompibili from '../data/rompibili';
 import * as rosario from '../data/rosario';
+import * as ricompense from '../data/ricompense';
 import * as sopravvivenza from '../data/sopravvivenza';
 import * as stati from '../data/stati';
 import * as stanze from '../data/stanze';
 import * as unioni from '../data/unioni';
 
 const CHIAVE_NUMERI = 'dl-lab-numeri';
-const MODULI: Record<string, Record<string, unknown>> = { abilita, armi, armiStanze, campanaro, crt, doni, effetti, hud, mappa, meta, mondo, mosaici, nemici, oggetti, personaggi, progressione, rarita, rompibili, rosario, seth, sopravvivenza, stanze, stati, unioni, unioniStanze };
+const MODULI: Record<string, Record<string, unknown>> = { abilita, armi, armiStanze, campanaro, crt, doni, effetti, hud, mappa, meta, mondo, mosaici, nemici, oggetti, personaggi, progressione, rarita, ricompense, rompibili, rosario, seth, sopravvivenza, stanze, stati, unioni, unioniStanze };
 
 // ——— Numeri di src/data/ ———
 type Nodo = Record<string, unknown>;
@@ -406,6 +407,19 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
       el('p', 'lab-nota', 'Tocca un Eco: entra nella build al livello 5, con il suo potenziale (Candela: la fiammella che uccide si divide; Falce: due anelli e, a salute piena, salute in più (tocca «Salute in più» per vederla); Campana: interrompe la carica; Fuoco fatuo: ritrova il primo nemico trapassato; Acqua santa: dentro le pozze recuperi salute; Abbacinio: la cecità passa ai vicini; Lapide: muro di 3 s; Rosario: +15% di danno a rimbalzo; Corvo: +20% di danno subito; Velo funebre: fermo si allarga; Sampietrini: rimbalza verso il nemico). Il Cerchio di luce ferisce forte quando si accende e poi colpisce soltanto, abbagliando.'),
       el('p', 'lab-nota', '«Fai giocare il bot»: il bot muove, colpisce, usa il Cerchio di luce e sceglie carte e porte al posto tuo, alla velocità normale (le simulazioni veloci: npm run sim-stanze). Danno a intervallo: ogni colpo esce a caso tra il minimo e il massimo del livello (le carte scrivono «Danno 12–18»). Le armi delle stanze hanno 5 livelli: il 5° è il potenziale (la Lanterna colpisce anche alle spalle). Numeri in Numeri → armiStanze.'),
       el('p', 'lab-nota', 'Si comincia al centro dell\'ingresso, con le porte aperte. Ogni porta porta alla stanza accanto e ha il medaglione della sua ricompensa (il rombo crema: gli Echi d\'inizio; nessun medaglione: stanza già ripulita o il Boss). Si entra dalla porta sul muro opposto. «Ripulisci la stanza» toglie i nemici: dopo un attimo arrivano le 2 carte; scelta la carta si aprono le porte. «Porta in alto/a destra…» ti porta contro quella porta. Le ondate crescono con la distanza dall\'ingresso. La porta del Boss (medaglione rosso) resta chiusa con il lucchetto finché il Campanaro non è battuto: «Chiave del Campanaro» la dà o la toglie (darla segna battuto il Campanaro). Entrati dal Boss le porte si chiudono alle spalle e arriva Seth; battuto lui, dopo un attimo «Mondo 1 completato» (Numeri → PERCORSO.attesaCapo); «Vai al Boss» ci porta anche senza chiave. Tesoro ($ nella mappa) e Sosta (+, la stanza prima del Boss): vuoti, con al centro il forziere (3 carte rare) e la fonte (riempie la fiaschetta, se non è piena); ci si cammina contro, o «Usa l\'oggetto». «Fiaschetta vuota» (Lampionaio) per provare la fonte. «Porte bloccate»: le porte aperte non si attraversano, per provare i muri. Numeri in Numeri → stanze → PERCORSO e PORTE.'),
+      titolo('Mondo 1: Reliquiario, élite, Sosta, Rosario'),
+      (() => { const m = st.lab.mondo(); return riga(el('span', 'lab-stato', `Lacrime ${m.lacrime} · stanze d'élite ${m.eliteRipulite}/${m.elite}${m.qui ? ' (sei in una)' : ''} · Rosario ${m.grani}${m.peccato ? ' PECCATO' : ''}: ${m.amuleti.join(', ') || 'nessun amuleto'} · Seconda candela: ${m.candela} · Pegno: ${m.pegno} · rimescolate: ${m.rimescolate}`)); })(),
+      riga(
+        tasto("Vai a una stanza d'élite", () => { st.lab.vaiAllElite(); mostra(false); }),
+        tasto('Apri un Reliquiario', () => { st.lab.reliquiario(); mostra(false); }),
+        tasto('+100 Lacrime', f(() => st.lab.lacrime(100))),
+        tasto('Apri il negozio della Sosta', () => { st.lab.negozio(); mostra(false); }),
+        tasto('+1 rimescolata', f(() => st.lab.rimescolata())),
+        tasto('Seconda candela sì/no', f(() => st.lab.secondaCandela())),
+      ),
+      riga(el('span', 'lab-stato', 'Amuleti (tocca per dare o togliere):'), ...AMULETI.map((a) => tasto(`${a.nome} ${a.grani}`, f(() => st.lab.amuleto(a.id)), st.percorso.amuleti.includes(a.id) ? 'acceso' : ''))),
+      riga(el('span', 'lab-stato', 'Pegno di questa Veglia:'), ...(['', 'luce', 'sacro', 'ombra', 'terra'] as const).map((a) => tasto(a || 'nessuno', f(() => st.lab.pegno(a)), st.percorso.pegno === a ? 'acceso' : ''))),
+      el('p', 'lab-nota', 'Stanze d\'élite: da 1 a 3 per Mondo, a 2 porte o più dall\'ingresso, mai attaccate; teschio rosso sopra il medaglione della porta e due puntini rossi nella minimappa. Dentro i nemici hanno +60% salute e l\'anello d\'oro ai piedi, e arriva un\'ondata in più; ripulita, dopo le carte c\'è un Reliquiario. Il Reliquiario: un\'Unione se è pronta, gli amuleti che non hai, il potenziamento doppio (+1 livello a due cose che hai, scelte in due giri). Anche il Campanaro ne dà uno. Le Lacrime di Lumen (gocce azzurre) cadono dai nemici battuti e volano verso di te; a stanza ripulita arrivano tutte. Nella Sosta, a destra della fonte, l\'altare del negozio: pane, sorso in più, rimescolata, potenziamento, Reliquiario. Il Rosario ha 3 grani: gli amuleti si accendono e si spengono dalla pausa; oltre i grani sei in Peccato (danno subito doppio). Numeri in Numeri → ricompense; Ceri, Pegno e budget in Numeri → meta → CERI_STANZE, PEGNO. La Cappella delle stanze: Schermate → Cappella.'),
       titolo('Chiavi e porte chiuse a chiave'),
       (() => { const c = st.lab.chiavi(); return riga(el('span', 'lab-stato', `Chiavi in tasca: ${c.chiavi} · porte chiuse a chiave: ${c.serrate} · stanze con la ricompensa doppia: ${c.doppie} (comprese quella delle candele) · chiave sicura: ${c.sicura} · candele: ${c.candele}`)); })(),
       riga(
@@ -690,7 +704,7 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
     const p = partita();
     const vai = (nome: string, fnz: () => void): HTMLElement => tasto(nome, () => { mostra(false); fnz(); });
     // il titolo del gioco a stanze (4/12): apre la scena e poi la finestra chiesta
-    const alTitolo = (cosa?: 'impostazioni' | 'come' | 'presentazione' | 'compendio'): void => {
+    const alTitolo = (cosa?: 'impostazioni' | 'come' | 'presentazione' | 'compendio' | 'cappella'): void => {
       avviaScena(gioco, 'Titolo');
       if (!cosa) return;
       const prova = (n = 0): void => { const t = gioco.scene.isActive('Titolo') ? (gioco.scene.getScene('Titolo') as Titolo) : null; if (t) t.labApri(cosa); else if (n < 30) setTimeout(() => prova(n + 1), 100); };
@@ -704,6 +718,7 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
         vai('Come si gioca', () => alTitolo('come')),
         vai('Impostazioni', () => alTitolo('impostazioni')),
         vai('Compendio', () => alTitolo('compendio')),
+        vai('Cappella', () => alTitolo('cappella')),
         vai('Suggerimenti da capo', () => { azzeraTutorial(); avviaScena(gioco, 'Stanze'); }),
       ),
       titolo('Compendio (la wiki del gioco)'),

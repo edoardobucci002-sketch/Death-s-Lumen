@@ -65,6 +65,7 @@ export const MINIMAPPA = {
     serratura: '#e0b440', // la stanza dietro una porta chiusa a chiave (18/11)
     chiave: '#e0b440', // la stanza che dà la chiave sicura (18/11)
     candela: '#f7a14a', // una candela ancora spenta, e la stanza dietro la porta delle candele (18/11)
+    elite: '#e8403a', // la stanza d'élite non ancora ripulita (4/12): due puntini negli angoli in alto
     sulChiaro: '#120c08', // il simbolo sulla stanza in cui si è
   },
 };

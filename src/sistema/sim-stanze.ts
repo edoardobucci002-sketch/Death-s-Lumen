@@ -47,6 +47,8 @@ export interface RisultatoStanze {
   /** quanto hanno agito gli effetti delle Unioni (19/11): lampi del Faro e loro danno, uccisioni dei Fuochi (ognuna toglie ricarica), esecuzioni della Falce e salute tolta, secondi di Grazia tenuti dal Sudario */
   /** Mosaici e i loro doni (19/11): mosaico completato, ceri accesi e spenti (Ultimo cero), salute curata (Mano tesa), danno della Brace */
   mosaici: { completato: string; frammenti: number; ceriAccesi: number; ceriSpenti: number; ceri: number; curaMano: number; dannoBrace: number };
+  /** Il Mondo 1 completo (4/12): Lacrime raccolte e rimaste, acquisti nella Sosta, stanze d'élite ripulite, amuleti presi */
+  mondo: { lacrime: number; lacrimeRimaste: number; compre: string[]; elite: number; amuleti: string[]; secondaCandela: boolean };
   effetti: { lampi: number; dannoLampi: number; fuochi: number; esecuzioni: number; dannoEsecuzioni: number; sudario: number; secondiLapide: number; polvere: number; dannoCiechi: number };
 }
 
@@ -61,6 +63,12 @@ export class SimStanze {
   private unioniOfferte = 0;
   private readonly unioniPrese: { nome: string; stanza: number }[] = [];
   private lutto = 0;
+  private readonly compre: string[] = [];
+
+  /** Il negozio della Sosta: una voce comprata (4/12). */
+  compra(id: string): void {
+    this.compre.push(id);
+  }
 
   /** Stormo del lutto: salute curata. */
   curaLutto(n: number): void {
@@ -103,13 +111,13 @@ export class SimStanze {
   carta(d: Dono): void {
     if (d.tipo === 'unione') this.unioniPrese.push({ nome: d.unione.nome, stanza: this.stanze[this.stanze.length - 1]?.stanza ?? 0 });
     else this.gradi.scelte[gradoCarta(d)]++;
-    this.carte.push(d.tipo === 'arma' ? `${d.arma.nome} ${d.livello}` : d.tipo === 'passivo' ? `${d.passivo.nome} ${d.livello}` : d.tipo === 'unione' ? `Unione: ${d.unione.nome}` : d.tipo);
+    this.carte.push(d.tipo === 'arma' ? `${d.arma.nome} ${d.livello}` : d.tipo === 'passivo' ? `${d.passivo.nome} ${d.livello}` : d.tipo === 'unione' ? `Unione: ${d.unione.nome}` : d.tipo === 'amuleto' ? `Amuleto: ${d.amuleto.nome}` : d.tipo);
   }
 
   risultato(r: {
     seme: number; completata: boolean; tesoro: boolean; sosta: boolean; stanza: number; salute: number; saluteMassima: number; uccisi: number; rinascite: number;
     schivate: number; colpiLanterna: number; usiAbilita: number; livelloLanterna: number; arsenale: Arsenale; doni: string[]; sudarioSecondi: number; accecatiPolvere: number;
-    mosaici: RisultatoStanze['mosaici'];
+    mosaici: RisultatoStanze['mosaici']; mondo: Omit<RisultatoStanze['mondo'], 'compre'>;
   }): RisultatoStanze {
     const ultima = this.stanze[this.stanze.length - 1];
     if (ultima && !this.ripulita) ultima.secondi = this.secondi - this.inizio;
@@ -127,6 +135,7 @@ export class SimStanze {
       effetti: { lampi: r.arsenale.lampiFaro, dannoLampi: Math.round(r.arsenale.dannoLampi), fuochi: r.arsenale.uccisiFuochi, esecuzioni: r.arsenale.esecuzioni, dannoEsecuzioni: Math.round(r.arsenale.dannoEsecuzioni), sudario: Math.round(r.sudarioSecondi * 10) / 10,
         secondiLapide: Math.round(r.arsenale.secondiLapide), polvere: r.accecatiPolvere, dannoCiechi: Math.round(r.arsenale.dannoFonti[F.lamaDiLuce]) },
       mosaici: r.mosaici,
+      mondo: { ...r.mondo, compre: this.compre },
     };
   }
 }

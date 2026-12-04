@@ -27,6 +27,8 @@ const DONI_MOSAICI = ['fiammaCustodita', 'ultimoCero', 'braceNelPetto', 'manoTes
 const ECHI = ['candela', 'falce', 'campana', 'fuocoFatuo', 'acquaSanta', 'lamaDiLuce', 'lapide', 'rosarioSpezzato', 'corvo', 'veloFunebre', 'sampietrini'];
 const INSIEME = 4; // partite in parallelo: di più non conviene con 8 GB di RAM
 const porta = Number(process.env.DL_PORTA) || 4321;
+// «meta=max» (4/12): il bot gioca con tutti i Ceri al 5 e la Seconda candela (di solito senza Cappella)
+const meta = argomenti.find((a) => a.startsWith('meta='))?.slice(5) ?? '';
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(porta), '--strictPort'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 2500));
@@ -49,7 +51,7 @@ async function gioca({ seme, esplora, eco, unione, unita, dono }) {
   const pag = await ctx.newPage();
   const errori = [];
   pag.on('pageerror', (e) => errori.push(e.message));
-  await pag.goto(`http://localhost:${porta}/?stanze&bot&seme=${seme}${esplora ? '&esplora=1' : ''}${eco ? `&potenziale=${eco}` : ''}${unione ? `&unione=${unione}${unita ? '' : '&unita=0'}` : ''}${dono ? `&dono=${dono}` : ''}`);
+  await pag.goto(`http://localhost:${porta}/?stanze&bot&seme=${seme}${esplora ? '&esplora=1' : ''}${eco ? `&potenziale=${eco}` : ''}${unione ? `&unione=${unione}${unita ? '' : '&unita=0'}` : ''}${dono ? `&dono=${dono}` : ''}${meta ? `&meta=${meta}` : ''}`);
   await pag.waitForFunction(() => window.__sim, null, { timeout: 5 * 60_000, polling: 500 }).catch(() => errori.push('la partita non finisce'));
   const r = await pag.evaluate(() => window.__sim ?? null);
   await ctx.close();
@@ -83,6 +85,14 @@ for (let n = 1; n <= stanzeTot; n++) {
   console.log(`  stanza ${n}`.padEnd(28) + media(qui.map((s) => s.distanza)).toFixed(1).padStart(16) + String(qui.length).padStart(10) + String(qui.length - usciti.length).padStart(8) +
     String(Math.round(media(qui.map((s) => s.secondi)))).padStart(9) + String(Math.round(media(qui.map((s) => s.dannoSubito)))).padStart(14) +
     String(usciti.length ? Math.round(media(usciti.map((s) => s.saluteUscita))) : '–').padStart(19));
+}
+{
+  // il Mondo 1 completo (4/12): Lacrime, acquisti nella Sosta, stanze d'élite, amuleti, Seconda candela
+  const mo = ok.filter((r) => r.mondo), compre = {};
+  for (const r of mo) for (const c of r.mondo.compre) compre[c] = (compre[c] ?? 0) + 1;
+  if (mo.length) console.log(`\nMondo 1: ${media(mo.map((r) => r.mondo.lacrime)).toFixed(0)} Lacrime raccolte in media (${media(mo.map((r) => r.mondo.lacrimeRimaste)).toFixed(0)} non spese); ` +
+    `stanze d'élite ripulite ${media(mo.map((r) => r.mondo.elite)).toFixed(1)}; amuleti a fine Veglia ${media(mo.map((r) => r.mondo.amuleti.length)).toFixed(1)}; ` +
+    `Sosta: ${Object.entries(compre).map(([k, v]) => `${k} ${v}`).join(', ') || 'niente'}` + (mo.some((r) => r.mondo.secondaCandela) ? `; Seconda candela usata in ${mo.filter((r) => r.mondo.secondaCandela).length}` : ''));
 }
 console.log(`\nTesoro aperto in ${ok.filter((r) => r.tesoro).length} partite su ${ok.length}, Sosta usata in ${ok.filter((r) => r.sosta).length} (18/11)`);
 console.log(`\nA partita: ${media(ok.map((r) => r.uccisi)).toFixed(1)} nemici battuti, ${media(ok.map((r) => r.rinascite)).toFixed(1)} Ricaduti rialzati, ` +

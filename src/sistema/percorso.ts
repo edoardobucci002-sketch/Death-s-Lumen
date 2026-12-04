@@ -28,7 +28,10 @@ import { AFFINITA_ARMI, type IdAffinita } from '../data/stati';
 import { GRADI, ORDINE_GRADI, type IdGrado } from '../data/rarita';
 import { LIVELLO_ARMA_UNIONE_STANZE, UNIONI_STANZE } from '../data/unioni-stanze';
 import { livelloDonoUnione, type Unione } from '../data/unioni';
+import { ELITE_STANZE, RELIQUIARIO_STANZE, ROSARIO_STANZE } from '../data/ricompense';
+import { AMULETI, amuleto, type IdAmuleto } from '../data/rosario';
 import { Caso } from './caso';
+import type { MetaStanze } from './salvataggio';
 import type { Arsenale } from './armi';
 import { gradoCarta, type Dono } from './doni';
 import type { NemiciStanza } from './nemici-stanza';
@@ -59,6 +62,20 @@ export class Percorso {
   mosaici = 0;
   /** Ultimo cero (19/11): i ceri accesi, che danno danno in più fino a fine Veglia. */
   ceri = 0;
+  /** Il Rosario (4/12): gli amuleti trovati nei Reliquiari, e quelli spenti dalla pausa. */
+  amuleti: IdAmuleto[] = [];
+  amuletiSpenti: IdAmuleto[] = [];
+  /** Il Pegno della Veglia (4/12): tra gli Echi d'inizio ce n'è sempre uno di questa affinità ('' = nessuno). */
+  pegno = '';
+  private pegnoDato = false;
+  /** La Seconda candela (4/12): accesa nella Cappella, e già usata in questa Veglia. */
+  secondaCandela = false;
+  secondaCandelaUsata = false;
+  /** Cosa porta nella Veglia la Cappella (Ceri accesi entro il budget): fissato all'inizio, si salva con la Veglia. */
+  meta: MetaStanze = { salute: 0, danno: 0, velocita: 0, raccolta: 0, rito: 0, lacrime: 0, rimescolate: 0, secondaCandela: false, pegno: '' };
+  /** Il negozio della Sosta (4/12): quante volte è stata comprata ogni voce, e i sorsi massimi comprati. */
+  comprate: Record<string, number> = {};
+  sorsiComprati = 0;
   private ondata = 0; // ondate già arrivate in questa stanza
   private attesa = 0;
   private readonly caso: Caso;
@@ -94,9 +111,14 @@ export class Percorso {
     return PERCORSO.ondate[Math.min(PERCORSO.ondate.length, Math.max(1, this.qui.distanza)) - 1];
   }
 
-  /** Quante «ondate» ha la stanza: nelle arene dei capi una sola, il Campanaro o Seth. */
+  /** Quante «ondate» ha la stanza: nelle arene dei capi una sola, il Campanaro o Seth; nelle stanze d'élite una in più. */
   private get quanteOndate(): number {
-    return this.miniboss || this.ultima ? 1 : this.ondate.length;
+    return this.miniboss || this.ultima ? 1 : this.ondate.length + (this.qui.elite ? 1 : 0);
+  }
+
+  /** L'ondata n della stanza: l'ultima in più delle stanze d'élite (4/12) è ELITE_STANZE.ondataInPiu. */
+  private ondataN(n: number): { ricaduti: number; cantori: number } {
+    return n < this.ondate.length ? this.ondate[n] : ELITE_STANZE.ondataInPiu;
   }
 
   /** Si entra nella stanza i della mappa: vuota e aperta (ingresso, già ripulita), da combattere, o la fine (il Boss). */
@@ -148,7 +170,7 @@ export class Percorso {
         const prima = this.ondata === 0;
         this.attesa -= dt;
         if (this.attesa <= 0 || (!prima && nemici.vivi() <= PERCORSO.restanti)) {
-          const o = this.ondate[this.ondata++];
+          const o = this.ondataN(this.ondata++);
           nemici.ondata(px, py, o.ricaduti, o.cantori);
           this.attesa = PERCORSO.intervallo;
         }
@@ -184,8 +206,15 @@ export class Percorso {
   carte(): Dono[] {
     const n = PERCORSO.quanteCarte, scelte: Dono[] = [];
     if (this.ricompensa === 'echi') {
-      // gli Echi d'inizio: Echi nuovi di affinità diverse
-      for (const aff of this.mescola([...AFFINITA])) {
+      // gli Echi d'inizio: Echi nuovi di affinità diverse; con il Pegno (4/12) la prima volta c'è sempre la sua affinità
+      const ordine = this.mescola([...AFFINITA]);
+      const pegno = this.pegno as IdAffinita;
+      if (pegno && !this.pegnoDato && ordine.includes(pegno) && this.echiNuovi(pegno).length) {
+        ordine.splice(ordine.indexOf(pegno), 1);
+        ordine.unshift(pegno);
+        this.pegnoDato = true;
+      }
+      for (const aff of ordine) {
         if (scelte.length >= n) break;
         const nuovi = this.echiNuovi(aff);
         if (nuovi.length) scelte.push(this.pesca(nuovi.map((arma) => ({ tipo: 'arma', arma, livello: 1 }) as Dono)));
@@ -281,7 +310,15 @@ export class Percorso {
 
   /** La carta scelta entra nella build. Poi la stanza è ripulita e si aprono le porte. */
   scegli(d: Dono): void {
-    if (d.tipo === 'arma') {
+    this.applica(d);
+    this.ripulita();
+  }
+
+  /** La carta entra nella build, senza toccare la stanza (Reliquiario, potenziamento, negozio della Sosta). */
+  applica(d: Dono): void {
+    if (d.tipo === 'amuleto') {
+      if (!this.amuleti.includes(d.amuleto.id)) this.amuleti.push(d.amuleto.id);
+    } else if (d.tipo === 'arma') {
       if (d.arma.id === LANTERNA_STANZE.id) this.livelloLanterna = d.livello;
       else if (d.livello === 1) this.arsenale.aggiungi(d.arma);
       else this.arsenale.potenzia(d.arma);
@@ -290,7 +327,75 @@ export class Percorso {
     } else if (d.tipo === 'unione') {
       this.arsenale.unisci(d.arma); // anche la Lanterna: l'arsenale ricorda che è unita (si salva con la Veglia)
     }
-    this.ripulita();
+  }
+
+  /** Gli amuleti accesi (trovati e non spenti dalla pausa). */
+  amuletiAccesi(): IdAmuleto[] {
+    return this.amuleti.filter((a) => !this.amuletiSpenti.includes(a));
+  }
+
+  /** L'amuleto id è acceso. */
+  ha(id: IdAmuleto): boolean {
+    return this.amuleti.includes(id) && !this.amuletiSpenti.includes(id);
+  }
+
+  /** Grani usati dagli amuleti accesi; sopra ROSARIO_STANZE.grani si è in Peccato. */
+  graniUsati(): number {
+    let n = 0;
+    for (const id of this.amuletiAccesi()) n += amuleto(id).grani;
+    return n;
+  }
+
+  get peccato(): boolean {
+    return this.graniUsati() > ROSARIO_STANZE.grani;
+  }
+
+  /** Accende o spegne un amuleto trovato (dalla pausa). */
+  commutaAmuleto(id: IdAmuleto): void {
+    if (!this.amuleti.includes(id)) return;
+    const k = this.amuletiSpenti.indexOf(id);
+    if (k >= 0) this.amuletiSpenti.splice(k, 1);
+    else this.amuletiSpenti.push(id);
+  }
+
+  /**
+   * Il Reliquiario (4/12, RELIQUIARIO_STANZE): l'Unione pronta, poi gli amuleti che non si hanno (uno in meno se c'è
+   * l'Unione), poi il potenziamento doppio; se mancano amuleti, carte rare da tutte le fonti come nel tesoro.
+   */
+  carteReliquiario(): Dono[] {
+    const R = RELIQUIARIO_STANZE, scelte: Dono[] = [];
+    const u = this.cartaUnione();
+    if (u) scelte.push(u);
+    const liberi = AMULETI.filter((a) => !this.amuleti.includes(a.id));
+    for (let k = 0; k < R.amuleti - (u ? 1 : 0) && liberi.length; k++) scelte.push({ tipo: 'amuleto', amuleto: liberi.splice(this.caso.intero(0, liberi.length - 1), 1)[0] });
+    if (this.potenziabili().length) scelte.push({ tipo: 'potenziamento' });
+    if (scelte.length < R.carte) {
+      const tutte: Dono[] = [];
+      for (const aff of AFFINITA) tutte.push(...this.dallAffinita(aff));
+      tutte.push(...this.doni());
+      this.riempi(scelte, tutte.filter((d) => STANZE_SPECIALI.tesoro.gradi.includes(gradoCarta(d))), R.carte);
+      this.riempi(scelte, tutte, R.carte);
+    }
+    return scelte;
+  }
+
+  /** +1 livello alle cose che si hanno già: la Lanterna, gli Echi, i doni (non al massimo). */
+  private potenziabili(): Dono[] {
+    const d: Dono[] = [];
+    if (this.livelloLanterna < LANTERNA_STANZE.livelli.length) d.push({ tipo: 'arma', arma: LANTERNA_STANZE, livello: this.livelloLanterna + 1 });
+    for (const p of this.arsenale.possedute) if (p.livello < p.arma.livelli.length) d.push({ tipo: 'arma', arma: p.arma, livello: p.livello + 1 });
+    for (const id of this.doniInGioco()) {
+      const q = PASSIVI.find((x) => x.id === id)!, l = this.passivi[id];
+      if (l > 0 && l < q.massimo) d.push({ tipo: 'passivo', passivo: q, livello: l + 1 });
+    }
+    return d;
+  }
+
+  /** Un giro del potenziamento (Reliquiario o Sosta): RELIQUIARIO_STANZE.potenziamento.carte tra le cose che si hanno. */
+  cartePotenziamento(): Dono[] {
+    const scelte: Dono[] = [];
+    this.riempi(scelte, this.potenziabili(), RELIQUIARIO_STANZE.potenziamento.carte);
+    return scelte;
   }
 
   /** La stanza è ripulita (carta scelta, o niente da scegliere): resta vuota e con le porte aperte, anche tornandoci. */
@@ -305,8 +410,8 @@ export class Percorso {
    * capo; senza la chiave del Campanaro ha il lucchetto e resta chiusa (chiuse[k]). Le porte chiuse a chiave (18/11) hanno la
  * serratura e restano chiuse finché non le si apre con una chiave (apriSerratura).
    */
-  porte(): { muri: Muro[]; ricompense: Medaglione[]; verso: number[]; chiuse: boolean[] } {
-    const muri: Muro[] = [], ricompense: Medaglione[] = [], verso: number[] = [], chiuse: boolean[] = [];
+  porte(): { muri: Muro[]; ricompense: Medaglione[]; verso: number[]; chiuse: boolean[]; elite: boolean[] } {
+    const muri: Muro[] = [], ricompense: Medaglione[] = [], verso: number[] = [], chiuse: boolean[] = [], elite: boolean[] = [];
     const chiave = this.chiave;
     this.qui.vicine.forEach((v, l) => {
       if (v < 0) return;
@@ -316,8 +421,9 @@ export class Percorso {
       ricompense.push(boss ? (chiave ? 'capo' : 'chiusa') : s.serrata ? 'serratura' : candele ? 'candele' : s.ripulita ? null : speciale ? (s.tipo as 'tesoro' | 'sosta') : s.ricompensa);
       verso.push(v);
       chiuse.push((boss && !chiave) || s.serrata || candele);
+      elite.push(s.elite && !s.ripulita);
     });
-    return { muri, ricompense, verso, chiuse };
+    return { muri, ricompense, verso, chiuse, elite };
   }
 
   /** Le candele accese del Mondo (18/11). */

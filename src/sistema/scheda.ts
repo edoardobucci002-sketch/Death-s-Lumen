@@ -22,6 +22,7 @@ export const aspettoCarta = (g: AspettoCarta): { nome: string; bordo: string; sc
 import { INTERRUTTORI } from './interruttori';
 import { arte, registraArte } from './arte';
 import { iconaAmuleto } from './amuleti';
+import { AMULETI_STANZE, ROSARIO_STANZE } from '../data/ricompense';
 import type { Dono } from './doni';
 
 export interface Dato { nome: string; prima?: string; dopo: string; tono?: 'bene' | 'male' }
@@ -44,6 +45,7 @@ export interface Contesto {
   metaRaccolta: number; // cero della raccolta della Cappella: la raccolta si scrive in pixel veri
   // gioco a stanze: i numeri che un'arma ha davvero lì (la Lanterna a mano ricarica più svelta); null = quelli del survivor
   numeriArma?: (arma: Arma, livello: number) => Record<string, number> | null;
+  stanze?: boolean; // gioco a stanze (4/12): gli amuleti e il potenziamento hanno i loro testi
 }
 
 /** Un'arma o un dono visti nella pausa: la casella e il riquadro di dettaglio. */
@@ -160,11 +162,12 @@ export function schedaDono(d: Dono, c: Contesto): Scheda {
     }
     case 'amuleto': {
       const a = d.amuleto, dopo = c.graniUsati + a.grani, peccato = dopo > c.graniTotali;
+      const testi = c.stanze ? AMULETI_STANZE[a.id] : a, molt = 1 + (c.stanze ? ROSARIO_STANZE.peccato : ROSARIO.peccato);
       const dati: Dato[] = [{ nome: 'Rosario', prima: `${c.graniUsati}/${c.graniTotali}`, dopo: `${dopo}/${c.graniTotali}`, tono: peccato ? 'male' : 'bene' }];
-      if (peccato) dati.push({ nome: 'Peccato', dopo: `danno subito ×${1 + ROSARIO.peccato}`, tono: 'male' });
+      if (peccato) dati.push({ nome: 'Peccato', dopo: `danno subito ×${molt}`, tono: 'male' });
       return {
         nome: a.nome, icona: iconaAmuleto(a.id), categoria: 'amuleto', tag: `${a.grani} ${a.grani === 1 ? 'grano' : 'grani'}`, dati,
-        righe: [{ testo: a.vantaggio, tono: 'bene' }, a.rovescio === 'Nessuno.' ? { testo: 'Nessun rovescio.' } : { testo: `Rovescio: ${a.rovescio}`, tono: 'male' }],
+        righe: [{ testo: testi.vantaggio, tono: 'bene' }, testi.rovescio === 'Nessuno.' ? { testo: 'Nessun rovescio.' } : { testo: `Rovescio: ${testi.rovescio}`, tono: 'male' }],
       };
     }
     case 'unione': {
@@ -176,6 +179,7 @@ export function schedaDono(d: Dono, c: Contesto): Scheda {
       };
     }
     case 'potenziamento':
+      if (c.stanze) return { nome: 'Potenziamento doppio', icona: null, categoria: 'altro', tag: 'Reliquiario', dati: [{ nome: 'Livelli', dopo: '+1 e +1', tono: 'bene' }], righe: [{ testo: 'Scegli due volte un\'arma o un dono che hai: sale di un livello.' }] };
       return { nome: 'Potenziamento', icona: null, categoria: 'altro', tag: 'Reliquiario', dati: [], righe: [{ testo: 'Un\'arma o un dono sale di livello (a volte tre).' }] };
     case 'rito': {
       const info = INFO_AFFINITA[d.aff], piu = `+${Math.round(RITI.stato * 100)}%`;

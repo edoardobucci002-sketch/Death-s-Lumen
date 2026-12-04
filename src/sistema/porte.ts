@@ -19,6 +19,7 @@
  */
 import Phaser from 'phaser';
 import { CRIPTA, PORTE, STANZA } from '../data/stanze';
+import { ELITE_STANZE } from '../data/ricompense';
 import { INFO_AFFINITA } from '../data/spiegazioni';
 import type { IdAffinita } from '../data/stati';
 import { MISURA, areaCamminabile, criptaPronta, disegnaFotogramma } from './stanza';
@@ -54,6 +55,19 @@ const MEDAGLIONE_CHIAVE = 'stanze-medaglione-chiave';
 export const SIMBOLO_CANDELA = 'stanze-simbolo-candela'; // accesa: il medaglione della porta delle candele
 export const CANDELA_SPENTA = 'stanze-candela-spenta';
 const MEDAGLIONE_CANDELE = 'stanze-medaglione-candele';
+export const SEGNO_ELITE = 'stanze-segno-elite'; // il teschio rosso sopra il medaglione di una stanza d'élite (4/12)
+/** Il teschio della stanza d'élite (9 × 9): # bordo, r rosso, k occhi. Segnaposto finché Edoardo non lo disegna. */
+const TESCHIO = [
+  '..#####..',
+  '.#rrrrr#.',
+  '#rrrrrrr#',
+  '#rk#r#kr#',
+  '#rk#r#kr#',
+  '#rrr#rrr#',
+  '.#rrrrr#.',
+  '..#r#r#..',
+  '...###...',
+];
 /** I medaglioni speciali: il disegno di Edoardo (se c'è), il medaglione vuoto con il simbolo dal codice, il simbolo. */
 const SPECIALI = {
   capo: ['Porta_Capo', MEDAGLIONE_CAPO, SIMBOLO_CAPO],
@@ -158,6 +172,7 @@ export class Porte {
   chiuse: boolean[] = [];
   private readonly grafica: Phaser.GameObjects.Graphics;
   private readonly simboli: Phaser.GameObjects.Image[] = [];
+  private readonly segni: Phaser.GameObjects.Image[] = []; // il teschio delle stanze d'élite, sopra il medaglione (4/12)
   private readonly cancelli: Phaser.GameObjects.Image[] = []; // alto, sinistra, destra, basso: il pezzo intero, sotto il buio
   private readonly vani: Phaser.GameObjects.Image[] = []; // gli stessi, solo arco e cancello, sopra il buio
   private readonly accesi = [false, false, false, false]; // quali vani ci sono in questa stanza
@@ -207,6 +222,15 @@ export class Porte {
     }
     this.preparaMedaglioni();
     for (let k = 0; k < 4; k++) this.simboli.push(scena.add.image(0, 0, SIMBOLO_DONO).setDepth(PROFONDITA.anime + 0.5).setScale(PORTE.simbolo).setVisible(false));
+    if (!scena.textures.exists(SEGNO_ELITE)) {
+      const g = scena.add.graphics();
+      TESCHIO.forEach((riga, y) => [...riga].forEach((c, x) => {
+        if (c !== '.') g.fillStyle(c === '#' ? 0x120c08 : c === 'k' ? 0x120c08 : colore(ELITE_STANZE.colori.segno)).fillRect(x, y, 1, 1);
+      }));
+      g.generateTexture(SEGNO_ELITE, 9, 9);
+      g.destroy();
+    }
+    for (let k = 0; k < 4; k++) this.segni.push(scena.add.image(0, 0, SEGNO_ELITE).setDepth(PROFONDITA.anime + 0.6).setScale(PORTE.simbolo).setVisible(false));
   }
 
   /**
@@ -229,6 +253,7 @@ export class Porte {
     this.chiuse = [];
     this.aperte = false;
     for (const s of this.simboli) s.setVisible(false);
+    for (const s of this.segni) s.setVisible(false);
     this.disegna();
   }
 
@@ -236,11 +261,20 @@ export class Porte {
    * Le porte della stanza: muri e medaglioni (stesso ordine); chiuse finché non si chiama apri(). chiuse[k]: la porta k
    * resta chiusa anche dopo apri() (la porta del capo senza la chiave).
    */
-  imposta(muri: Muro[], ricompense: Medaglione[], chiuse: boolean[] = []): void {
+  imposta(muri: Muro[], ricompense: Medaglione[], chiuse: boolean[] = [], elite: boolean[] = []): void {
     this.muri = muri;
     this.ricompense = ricompense;
     this.chiuse = chiuse;
     this.aperte = false;
+    for (let k = 0; k < this.segni.length; k++) {
+      // la stanza d'élite (4/12): il teschio sopra il medaglione
+      const su = k < muri.length && elite[k] && ricompense[k];
+      if (su) {
+        // accanto al medaglione: a destra per le porte in alto e in basso, sopra per quelle ai lati
+        const p = this.centroSimbolo(muri[k]), lato = muri[k] === 'alto' || muri[k] === 'basso';
+        this.segni[k].setPosition(p.x + (lato ? 13 * PORTE.simbolo : 0), p.y - (lato ? 0 : 14 * PORTE.simbolo)).setVisible(true);
+      } else this.segni[k].setVisible(false);
+    }
     for (let k = 0; k < this.simboli.length; k++) {
       const s = this.simboli[k];
       if (k >= muri.length) {

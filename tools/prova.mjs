@@ -1732,6 +1732,51 @@ for (const [nome, disp] of [
     if (!fonte.restaPiena) errori.push('a fiaschetta piena la fonte della Sosta si consuma lo stesso');
     if (fonte.sorsi !== fonte.piena || !fonte.usata) errori.push(`la fonte della Sosta non riempie la fiaschetta (${fonte.sorsi} di ${fonte.piena})`);
     else giro.push('Sosta');
+    // il Mondo 1 completo (4/12): il negozio della Sosta, il Reliquiario con gli amuleti, il Rosario nella pausa, le stanze d'élite
+    {
+      const ne = await pag.evaluate(async () => {
+        const s = window.__dl.scene.getScene('Stanze');
+        s.lab.lacrime(200);
+        s.lab.negozio();
+        await new Promise((ok) => setTimeout(ok, 100));
+        const aperto = s.negozio.eAperto, voci = document.querySelectorAll('.ui-sosta [data-voce]').length;
+        const prima = Math.floor(s.rompibili.lacrime);
+        document.querySelector('.ui-sosta [data-voce="potenziamento"]').click();
+        await new Promise((ok) => setTimeout(ok, 150));
+        const carte = document.querySelectorAll('.doni-carta').length, dopo = Math.floor(s.rompibili.lacrime);
+        document.querySelector('.doni-carta')?.click();
+        await new Promise((ok) => setTimeout(ok, 150));
+        const riaperto = s.negozio.eAperto;
+        s.negozio.chiudi();
+        return { aperto, voci, prima, dopo, carte, riaperto };
+      });
+      if (!ne.aperto || ne.voci !== 5) errori.push(`il negozio della Sosta non si apre con le sue 5 voci (${ne.voci})`);
+      if (ne.prima - ne.dopo !== 50 || !ne.carte) errori.push(`il potenziamento della Sosta non toglie 50 Lacrime o non apre le carte (${ne.prima} › ${ne.dopo}, ${ne.carte} carte)`);
+      if (!ne.riaperto) errori.push('scelta la carta del potenziamento, il negozio non si riapre');
+      const re = await pag.evaluate(async () => {
+        const s = window.__dl.scene.getScene('Stanze');
+        s.lab.reliquiario();
+        await new Promise((ok) => setTimeout(ok, 150));
+        const tipi = [...document.querySelectorAll('.doni-carta')].map((c) => c.className);
+        const am = [...document.querySelectorAll('.doni-carta')].findIndex((c) => c.classList.contains('amuleto'));
+        if (am >= 0) document.querySelectorAll('.doni-carta')[am].click();
+        await new Promise((ok) => setTimeout(ok, 150));
+        const amuleti = s.percorso.amuleti.length;
+        s.apriPausa();
+        await new Promise((ok) => setTimeout(ok, 100));
+        const rosario = document.querySelectorAll('.stanze-rosario .stanze-tasto').length;
+        s.riprendi();
+        return { carte: tipi.length, amuleto: am >= 0, amuleti, rosario };
+      });
+      if (re.carte !== 3 || !re.amuleto) errori.push(`il Reliquiario non offre 3 carte con un amuleto (${re.carte})`);
+      if (re.amuleti !== 1 || re.rosario !== 1) errori.push(`l'amuleto del Reliquiario non entra nel Rosario della pausa (${re.amuleti} amuleti, ${re.rosario} pulsanti)`);
+      await L('vaiAllElite');
+      await pag.waitForTimeout(300);
+      const el = await pag.evaluate(() => { const s = window.__dl.scene.getScene('Stanze'); return { elite: s.percorso.qui.elite, salute: s.nemici.saluteElite }; });
+      if (!el.elite || !(el.salute > 1)) errori.push(`la stanza d'élite non rende più forti i nemici (${el.elite}, ${el.salute})`);
+      else giro.push('Reliquiario, Sosta, élite');
+      await L('amuleto', re.amuleto ? (await pag.evaluate(() => window.__dl.scene.getScene('Stanze').percorso.amuleti[0])) : 'lucciola'); // via l'amuleto: il resto della prova come prima
+    }
     // l'arena del Campanaro: compare da solo, con la sua barra in cima; poi si ripulisce come le altre
     const sa0 = await st(); // la Sosta: una stanza normale
     if (sa0.doppia) errori.push('la Sosta è doppia');
@@ -1764,8 +1809,14 @@ for (const [nome, disp] of [
         if (nome === 'stanze-desktop') await pag.keyboard.press('Digit1');
         else await pag.click('.doni-carta').catch(() => errori.push('la carta non è toccabile'));
         await pag.waitForTimeout(200);
+        // dal 4/12 il Campanaro dà anche un Reliquiario dopo le carte (e il potenziamento doppio due giri in più)
+        if (!(await quando('l.stato().carteAperte', '', 1000))) errori.push('dopo il Campanaro non arriva il Reliquiario');
+        for (let k = 0; k < 4 && (await st()).carteAperte; k++) {
+          await pag.evaluate(() => document.querySelector('.doni-carta')?.click());
+          await pag.waitForTimeout(200);
+        }
         const dc = await st();
-        if (dc.fase !== 'porte') errori.push(`dopo il Campanaro le porte non si aprono (${dc.fase})`);
+        if (dc.fase !== 'porte') errori.push(`dopo il Campanaro e il Reliquiario le porte non si aprono (${dc.fase})`);
         if (!(await pag.evaluate(() => document.querySelector('.stanze-capo').hidden))) errori.push('la barra del Campanaro resta dopo di lui');
         // il premio (17/11): un sorso nella fiaschetta; a fiaschetta piena si beve subito
         const f = await pag.evaluate(() => { const s = window.__dl.scene.getScene('Stanze'); return { sorsi: s.fiaschetta.sorsi, massimo: s.fiaschetta.massimo }; });

@@ -9,6 +9,7 @@ import { ingr, misureHud } from './arte';
 import { PROFONDITA } from './effetti';
 import { LAMPEGGIO_SEGNALE } from '../data/hud';
 import { DROP } from '../data/oggetti';
+import { LACRIME } from '../data/ricompense';
 
 export const PANE = 0;
 export const CALAMITA = 1;
@@ -16,7 +17,9 @@ export const RELIQUIARIO = 2;
 export const CERA_GOCCIA = 3;
 export const FRAMMENTO = 4;
 export const CHIAVE_OGGETTO = 5; // gioco a stanze (18/11): la chiave che esce da urne e giare
-const SPRITE = [DROP.pane.sprite, DROP.calamita.sprite, DROP.reliquiario.sprite, DROP.cera.sprite, DROP.frammento.sprite, DROP.chiave.sprite];
+export const LACRIMA = 6; // gioco a stanze (4/12): la Lacrima di Lumen che lasciano i nemici battuti
+const SPRITE_LACRIMA = 'stanze-lacrima';
+const SPRITE = [DROP.pane.sprite, DROP.calamita.sprite, DROP.reliquiario.sprite, DROP.cera.sprite, DROP.frammento.sprite, DROP.chiave.sprite, SPRITE_LACRIMA];
 const MAX_OGGETTI = 128;
 
 /** La goccia di cera, provvisoria, disegnata qui in pixel art (8×11) finché Edoardo non ne disegna una. */
@@ -32,6 +35,17 @@ export const GOCCIA = [
   'OYYYYAAO',
   '.OAAAAO.',
   '..OOOO..',
+];
+/** La Lacrima di Lumen (4/12), provvisoria: una goccia azzurra (6×8). B bordo, L corpo, W luce. */
+export const LACRIMA_DISEGNO = [
+  '..BB..',
+  '..BL..',
+  '.BLLB.',
+  '.BWLB.',
+  'BWLLLB',
+  'BLLLLB',
+  '.BLLB.',
+  '..BB..',
 ];
 /** Il frammento di vetro, di riserva se manca il disegno: una scheggia d'oro con un bordo rotto. */
 /** La chiave (gioco a stanze, 18/11), provvisoria: l'anello a sinistra, il gambo, i denti (11×7). */
@@ -69,6 +83,7 @@ const SCHEGGIA = [
   '.OO....O..',
 ];
 const COLORI_DISEGNO: Record<string, string> = { O: '#3a2208', Y: '#f2cf6a', W: '#fff4c8', A: '#c98a2c' };
+const COLORI_LACRIMA: Record<string, string> = { B: LACRIME.colore.bordo, L: LACRIME.colore.corpo, W: LACRIME.colore.luce };
 function creaDisegno(scena: Phaser.Scene, chiave: string, righe: string[]): void {
   if (scena.textures.exists(chiave)) return;
   const c = scena.textures.createCanvas(chiave, righe[0].length, righe.length)!;
@@ -76,9 +91,10 @@ function creaDisegno(scena: Phaser.Scene, chiave: string, righe: string[]): void
   c.refresh();
 }
 function dipingi(g: CanvasRenderingContext2D, righe: readonly string[]): void {
+  const colori = righe === LACRIMA_DISEGNO ? COLORI_LACRIMA : COLORI_DISEGNO;
   righe.forEach((riga, y) => [...riga].forEach((ch, x) => {
     if (ch === '.') return;
-    g.fillStyle = COLORI_DISEGNO[ch];
+    g.fillStyle = colori[ch];
     g.fillRect(x, y, 1, 1);
   }));
 }
@@ -106,6 +122,7 @@ export class Oggetti {
     creaDisegno(scena, DROP.cera.sprite, GOCCIA);
     creaDisegno(scena, DROP.frammento.sprite, SCHEGGIA);
     creaDisegno(scena, DROP.chiave.sprite, CHIAVE_DISEGNO);
+    creaDisegno(scena, SPRITE_LACRIMA, LACRIMA_DISEGNO);
     for (let i = 0; i < MAX_OGGETTI; i++) {
       this.sprite.push(scena.add.sprite(0, 0, DROP.pane.sprite).setScale(DROP.ingrandimento).setDepth(PROFONDITA.anime).setVisible(false));
     }
@@ -124,16 +141,29 @@ export class Oggetti {
     if (tipo === CERA_GOCCIA) s.stop().setScale(DROP.cera.ingrandimento);
     // il colore nasce dal punto in cui cade: non tocca il generatore del caso, che deve restare uguale per carte e comparse
     else if (tipo === CHIAVE_OGGETTO) s.stop().setScale(DROP.chiave.ingrandimento);
+    else if (tipo === LACRIMA) s.stop().setScale(DROP.cera.ingrandimento);
     else if (tipo === FRAMMENTO) s.stop().setScale(DROP.frammento.ingrandimento).setFrame(String(Math.abs(Math.floor(x * 1.7 + y * 3.1)) % DROP.frammento.colori));
     else s.setScale(DROP.ingrandimento).play(`${SPRITE[tipo]}:idle`);
   }
 
-  /** Raccoglie ciò che il personaggio (gx, gy) tocca; per ognuno chiama raccogli(tipo). Le gocce di Cera entro `raggioCera` volano verso di lui. */
-  aggiorna(dt: number, gx: number, gy: number, raggioCera: number, raccogli: (tipo: number) => void): void {
+  /**
+   * Raccoglie ciò che il personaggio (gx, gy) tocca; per ognuno chiama raccogli(tipo). Le gocce di Cera entro `raggioCera`
+   * volano verso di lui; le Lacrime di Lumen (gioco a stanze) entro `raggioLacrime`.
+   */
+  aggiorna(dt: number, gx: number, gy: number, raggioCera: number, raccogli: (tipo: number) => void, raggioLacrime = 0): void {
     for (let i = this.numero - 1; i >= 0; i--) {
       let dx = gx - this.x[i];
       let dy = gy - this.y[i];
-      if (this.tipo[i] === CERA_GOCCIA || this.tipo[i] === FRAMMENTO || this.tipo[i] === CHIAVE_OGGETTO) {
+      if (this.tipo[i] === LACRIMA) {
+        const d = Math.hypot(dx, dy);
+        if (d < raggioLacrime && d > 0) {
+          const passo = Math.min(d, LACRIME.volo * dt);
+          this.x[i] += (dx / d) * passo;
+          this.y[i] += (dy / d) * passo;
+          dx = gx - this.x[i];
+          dy = gy - this.y[i];
+        }
+      } else if (this.tipo[i] === CERA_GOCCIA || this.tipo[i] === FRAMMENTO || this.tipo[i] === CHIAVE_OGGETTO) {
         const d = Math.hypot(dx, dy);
         if (d < raggioCera && d > 0) {
           const passo = Math.min(d, DROP.cera.volo * dt);
@@ -171,6 +201,17 @@ export class Oggetti {
         .setVisible(Math.floor(this.tempo * LAMPEGGIO_SEGNALE) % 2 === 0);
     }
     for (let k = segnale; k < MAX_SEGNALI; k++) this.segnali[k].setVisible(false);
+  }
+
+  /** Toglie tutti gli oggetti di un tipo: quanti erano (gioco a stanze: le Lacrime si raccolgono uscendo dalla stanza). */
+  togliTipo(tipo: number): number {
+    let n = 0;
+    for (let i = this.numero - 1; i >= 0; i--) {
+      if (this.tipo[i] !== tipo) continue;
+      this.togli(i);
+      n++;
+    }
+    return n;
   }
 
   /** Via tutto ciò che è a terra (gioco a stanze: una stanza nuova). */

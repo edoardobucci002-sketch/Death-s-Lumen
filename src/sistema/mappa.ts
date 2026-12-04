@@ -17,6 +17,7 @@
  * Numeri in MAPPA (src/data/mappa.ts). controllaMappa dice quali regole una mappa non rispetta (npm run prova).
  */
 import { MAPPA } from '../data/mappa';
+import { ELITE_STANZE } from '../data/ricompense';
 import { Caso } from './caso';
 import { MURI, type Muro, type Ricompensa } from './porte';
 
@@ -42,6 +43,8 @@ export interface StanzaMappa {
   candele: boolean;
   /** la candela di questa stanza: 0 nessuna, 1 spenta, 2 accesa */
   candela: number;
+  /** stanza d'élite (4/12): nemici più forti e un'ondata in più; ripulita dà anche un Reliquiario */
+  elite: boolean;
   /** quante porte bisogna attraversare dall'ingresso per arrivarci */
   distanza: number;
   /** la stanza attaccata su ogni lato (alto, destra, basso, sinistra): il suo indice, -1 se lì c'è muro */
@@ -137,7 +140,7 @@ function completa(caso: Caso, seme: number, celle: [number, number][], candele: 
   const indice = new Map<number, number>();
   celle.forEach(([x, y], i) => indice.set(y * 100 + x, i));
   const stanze: StanzaMappa[] = celle.map(([x, y]) => ({
-    x, y, tipo: 'combattimento', ricompensa: null, distanza: -1, visitata: false, ripulita: false, rotti: 0, serrata: false, doppia: false, chiavePresa: false, candele: false, candela: 0,
+    x, y, tipo: 'combattimento', ricompensa: null, distanza: -1, visitata: false, ripulita: false, rotti: 0, serrata: false, doppia: false, chiavePresa: false, candele: false, candela: 0, elite: false,
     vicine: [0, 1, 2, 3].map((l) => indice.get((y + DY[l]) * 100 + x + DX[l]) ?? -1) as [number, number, number, number],
   }));
   // le distanze dall'ingresso, porta dopo porta
@@ -200,7 +203,32 @@ function completa(caso: Caso, seme: number, celle: [number, number][], candele: 
   const aperta = scegli(caso, stanze.map((_, i) => i).filter((i) => stanze[i].tipo === 'combattimento' && !stanze[i].serrata && !stanze[i].candele && stanze[i].distanza >= MAPPA.chiaveSicura.distanzaMinima));
   if (aperta < 0 && !comunque) return null;
   if (aperta >= 0) stanze[aperta].ricompensa = 'chiave';
+  scegliElite(stanze, seme);
+  if (!stanze.some((s) => s.elite) && !comunque) return null;
   return { seme, stanze, ingresso: 0, campanaro, boss: capo, tesoro: stanze[tesoro]?.tipo === 'tesoro' ? tesoro : -1, sosta: stanze[sosta]?.tipo === 'sosta' ? sosta : -1 };
+}
+
+/**
+ * Le stanze d'élite (4/12, ELITE_STANZE): stanze di combattimento a 2 porte o più dall'ingresso, sempre aperte, che non
+ * danno la chiave; mai due attaccate. Ognuna lo è con ELITE_STANZE.probabilita, fino al massimo; se nessuna lo è, una a
+ * caso (il minimo). Con un caso tutto suo: le mappe di prima restano uguali.
+ */
+function scegliElite(stanze: StanzaMappa[], seme: number): void {
+  const E = ELITE_STANZE, caso = new Caso((seme ^ 0x1f83d9ab) >>> 0);
+  const adatte = mescola(stanze.map((_, i) => i).filter((i) => {
+    const s = stanze[i];
+    return s.tipo === 'combattimento' && s.distanza >= 2 && !s.serrata && !s.candele && s.ricompensa !== 'chiave';
+  }), caso);
+  const libera = (i: number): boolean => !stanze[i].vicine.some((v) => v >= 0 && stanze[v].elite);
+  let n = 0;
+  for (const i of adatte) {
+    if (n >= E.massimo) break;
+    if (caso.numero() < E.probabilita && libera(i)) {
+      stanze[i].elite = true;
+      n++;
+    }
+  }
+  if (n < E.minimo && adatte.length) stanze[adatte[0]].elite = true;
 }
 
 /**
@@ -253,6 +281,11 @@ export function controllaMappa(m: Mappa): string[] {
   const chiavi = S.filter((s) => s.ricompensa === 'chiave');
   if (chiavi.length !== 1) e.push(`${chiavi.length} chiavi sicure`);
   else if (chiavi[0].serrata || chiavi[0].candele || chiavi[0].distanza < MAPPA.chiaveSicura.distanzaMinima || chiavi[0].tipo !== 'combattimento') e.push('la chiave sicura non è in una stanza sempre aperta');
+  // stanze d'élite (4/12): da 1 a 3, di combattimento, lontane dall'ingresso, sempre aperte, mai attaccate
+  const elite = S.filter((s) => s.elite);
+  if (elite.length < ELITE_STANZE.minimo || elite.length > ELITE_STANZE.massimo) e.push(`${elite.length} stanze d'élite`);
+  if (elite.some((s) => s.tipo !== 'combattimento' || s.distanza < 2 || s.serrata || s.candele || s.ricompensa === 'chiave')) e.push("una stanza d'élite nel posto sbagliato");
+  if (elite.some((s) => s.vicine.some((v) => v >= 0 && S[v].elite))) e.push("due stanze d'élite attaccate");
   for (const s of S) {
     if (s.distanza === 1 && s.ricompensa !== 'echi') e.push("una stanza accanto all'ingresso non dà gli Echi");
     if ((s.tipo === 'combattimento' || s.tipo === 'campanaro') && !s.ricompensa) e.push('una stanza senza ricompensa');

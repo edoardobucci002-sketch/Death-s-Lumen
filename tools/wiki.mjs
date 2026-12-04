@@ -42,6 +42,7 @@ const D = (nome) => richiedi('./' + nome + '.js');
 const P = D('personaggi'), AB = D('abilita'), DO = D('doni'), AS = D('armi-stanze'), US = D('unioni-stanze');
 const MO = D('mosaici'), ST = D('stati'), SZ = D('stanze'), CA = D('campanaro'), SE = D('seth'), RA = D('rarita');
 const RO = D('rompibili'), MA = D('mappa'), GL = D('glossario'), V = D('voti'), SO = D('sopravvivenza'), DOM = D('doni');
+const RI = D('ricompense'), ME = D('meta'), RS_ = D('rosario');
 fs.rmSync(tmp, { recursive: true, force: true });
 
 // --- Gli asset: elenco, PNG e animazioni -------------------------------------------------------
@@ -606,6 +607,38 @@ scheda('Mosaici', 'Mosaici e Vetrate', {
       corpo: `## Sprite\n\n- ${statoSprite(t.sprite, nome, 'sprite')}`,
     });
   }
+  scheda('Oggetti', 'Lacrime di Lumen', {
+    tipo: 'Oggetto', alias: ['Lacrime', 'Lacrima'], citazione: 'Le lasciano i nemici battuti: la moneta della Sosta. A fine Veglia si perdono.',
+    righe: [
+      ['Ricaduto, Cantore', `${RI.LACRIME.ricaduto}`], ['Nemico d\'élite', `${RI.LACRIME.elite}`], ['Campanaro', `${RI.LACRIME.campanaro}`],
+      ['Volano verso di te', `entro ${RI.LACRIME.raccolta} px (+10% per livello del Cero del raccolto); a stanza ripulita tutte`],
+      ['Si spendono', L('Sosta')],
+    ],
+    corpo: '## Sprite\n\n- La goccia azzurra: disegnata dal codice, da fare.',
+  });
+  scheda('Oggetti', 'Reliquiario', {
+    tipo: 'Oggetto', citazione: `${RI.RELIQUIARIO_STANZE.carte} carte: un'Unione se è pronta, gli amuleti del Rosario, il potenziamento doppio.`,
+    righe: [
+      ['Da dove', `${L("Stanza d'élite")}, ${L('Il Campanaro')} (${RI.RELIQUIARIO_STANZE.campanaro}), ${L('Sosta')}`],
+      ['Amuleti', `${RI.RELIQUIARIO_STANZE.amuleti} (uno se c'è l'Unione)`],
+      ['Potenziamento doppio', `${RI.RELIQUIARIO_STANZE.potenziamento.giri} giri da ${RI.RELIQUIARIO_STANZE.potenziamento.carte} carte: +1 livello a una cosa che hai`],
+    ],
+  });
+  scheda('Oggetti', 'Rosario', {
+    tipo: 'Indice', alias: ['Peccato'], citazione: `${RI.ROSARIO_STANZE.grani} grani: ogni amuleto acceso ne occupa alcuni. Oltre i grani sei in Peccato: danno subito × ${1 + RI.ROSARIO_STANZE.peccato}.`,
+    righe: [['Si accendono e spengono', 'dalla pausa'], ['Da dove', L('Reliquiario')]],
+    corpo: '| Amuleto | Grani | Vantaggio | Rovescio |\n|---|---|---|---|\n' + RS_.AMULETI.map((a) => `| ${a.nome} | ${a.grani} | ${RI.AMULETI_STANZE[a.id].vantaggio} | ${RI.AMULETI_STANZE[a.id].rovescio} |`).join('\n') +
+      '\n\n## Sprite\n\n- Le icone degli amuleti: un grano colorato disegnato dal codice, da fare (`Icona_Amuleto_<id>`).',
+  });
+  scheda('Oggetti', 'Cappella', {
+    tipo: 'Meta', alias: ['Ceri', 'Pegno', 'Seconda candela'], citazione: 'Dal titolo: la Cera compra i livelli dei Ceri; prima della Veglia se ne accendono alcuni, entro un budget.',
+    righe: [
+      ['Budget', `${ME.CERI_STANZE.budget.base} punti, +${ME.CERI_STANZE.budget.perMondo} per Mondo completato (al massimo ${ME.CERI_STANZE.budget.massimo}); un punto per livello acceso`],
+      ['Pegno', `${ME.PEGNO.costo} Cera: un'affinità sicura tra gli Echi d'inizio`],
+      ['Seconda candela', `${ME.SECONDA_CANDELA.costo} Cera: ti rialzi una volta con il ${pc(ME.SECONDA_CANDELA.salute)} della salute`],
+    ],
+    corpo: '## I Ceri nelle stanze\n\n| Cero | Un livello | Costo dei livelli |\n|---|---|---|\n' + ME.CERI.map((c) => `| ${c.nome} | ${ME.CERI_STANZE.testi[c.id]} | ${ME.COSTI_CERO.join(' · ')} |`).join('\n'),
+  });
   scheda('Oggetti', 'Frammento', {
     tipo: 'Oggetto', immagini: [sprite('Frammento', ['idle'])],
     citazione: `Tre frammenti completano un mosaico.`,
@@ -672,9 +705,22 @@ for (const [id, g] of Object.entries(RA.GRADI)) {
     righe: [['Carte', `${MA.STANZE_SPECIALI.tesoro.carte}, di grado ${MA.STANZE_SPECIALI.tesoro.gradi.map((g) => L(NOMI_GRADO[g])).join(' o ')}`], ['Porta', L('Porta chiusa a chiave')]],
   });
   scheda('Stanze', 'Sosta', {
-    tipo: 'Stanza', citazione: 'La stanza da cui si entra nel Boss: la fonte riempie la fiaschetta.',
-    righe: [['Fonte', `riempie la ${L('Fiaschetta')}`], ['Porta dopo', L('Stanza del Boss')]],
+    tipo: 'Stanza', citazione: 'La stanza da cui si entra nel Boss: la fonte riempie la fiaschetta, l\'altare è il negozio.',
+    righe: [['Fonte', `riempie la ${L('Fiaschetta')}`], ['Altare', `il negozio: si paga in ${L('Lacrime di Lumen')}`], ['Porta dopo', L('Stanza del Boss')]],
+    corpo: '## Il negozio\n\n| Voce | Prezzo | Quante volte | Cosa fa |\n|---|---|---|---|\n' + RI.SOSTA.map((v) => `| ${v.nome} | ${v.prezzo} | ${v.quante} | ${v.id === 'reliquiario' ? `apre un ${LT('Reliquiario')}` : v.testo} |`).join('\n'),
   });
+  {
+    const E = RI.ELITE_STANZE;
+    scheda('Stanze', "Stanza d'élite", {
+      tipo: 'Stanza', citazione: 'Un teschio rosso sopra il medaglione della porta: nemici più forti, un Reliquiario in premio.',
+      righe: [
+        ['Quante', `da ${E.minimo} a ${E.massimo} per Mondo (${pc(E.probabilita)} per stanza adatta), mai attaccate, a 2 porte o più dall'ingresso`],
+        ['Nemici', `+${pc(E.salute - 1)} salute, anello d'oro ai piedi; un'ondata in più di ${E.ondataInPiu.ricaduti} ${L('Ricaduto', 'Ricaduti')} e ${E.ondataInPiu.cantori} ${L('Cantore')}`],
+        ['Premio', `le carte della sua ricompensa, poi ${E.reliquiari} ${L('Reliquiario')}`],
+      ],
+      corpo: '## Sprite\n\n- Il teschio sopra la porta e l\'anello d\'oro: disegnati dal codice, da fare.',
+    });
+  }
   scheda('Stanze', 'Stanza del Boss', {
     tipo: 'Stanza', citazione: 'Stanza doppia, in un vicolo cieco: entrati, le porte si chiudono alle spalle.',
     righe: [['Capo', L(SE.SETH.nome)], ['Si apre', `dopo aver battuto ${L('Il Campanaro')}`], ['Prima', L('Sosta')]],
@@ -735,7 +781,8 @@ for (const [id, g] of Object.entries(RA.GRADI)) {
     tipo: 'Meccanica', citazione: 'Si riporta da ogni Veglia, anche cadendo, e si spende nella Cappella.',
     righe: [
       ['Gocce', `dalle ${L('Giara', 'giare')}`],
-      ['Premi', `${L('Il Campanaro')} ${CA.CAMPANARO.premio.cera}, ${L(SE.SETH.nome, 'Seth')} ${SE.SETH.premio.cera}, mosaico già completato ${MO.MOSAICI.cera}`],
+      ['Premi', `${L('Il Campanaro')} ${CA.CAMPANARO.premio.cera}, ${L(SE.SETH.nome, 'Seth')} ${SE.SETH.premio.cera}, Mondo completato ${ME.CERA_STANZE.mondo}, mosaico già completato ${MO.MOSAICI.cera}`],
+      ['Si spende', L('Cappella')],
     ],
   });
   scheda('Meccaniche', 'Echi', {
