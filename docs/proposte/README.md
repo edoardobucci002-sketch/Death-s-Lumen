@@ -24,4 +24,6 @@ Copie in testo delle proposte approvate da Edoardo, nate come documenti su claud
 
 - **Unioni nel gioco a stanze** (`GkYNcG8TCL1KFF7fpsuKUL`, 19/11, eliminato il 19/11): proposta delle 12 Unioni con 9 domande (le otto come nel survivor, le quattro da adattare, come si ottengono, sblocco, cosa cambia, la carta). Risposte applicate: vedi [decisioni.md](../decisioni.md) del 19/11.
 
+- **Revisione del Mondo 1** (`UfHu3xjrbcT4xRHMBYMchV`, 4/12, eliminato il 4/12): tutti i testi, le carte, il negozio, la Cappella, le voci del Compendio, le scelte di design, i segnaposto e i numeri della tappa del Mondo 1 completo, con «Va bene» / «Cambia». Risposte applicate: vedi [decisioni.md](../decisioni.md) e [bilanciamento.md](../bilanciamento.md) del 4/12.
+
 Altri riferimenti esterni (v0 giocabile e suo compendio) sono in fondo a [decisioni.md](../decisioni.md).
