@@ -1058,6 +1058,69 @@ for (const [nome, disp] of [
   console.log(`${errori.length ? '✗' : '✓'} ${nome}: ${verticale ? 'chiede di ruotare' : 'pulsanti dentro lo schermo e da 44 punti'}${nota}${errori.length ? '\n   errori: ' + errori.join(' | ') : ''}`);
 }
 
+// Compendio, la wiki dentro il gioco (4/12): voci senza buchi (niente «undefined» o «NaN», id unici, ogni voce dice qualcosa),
+// pulsanti dentro lo schermo e da 44 punti, i collegamenti portano alla loro scheda, Esc chiude; dalla pausa ci si torna
+for (const [nome, disp] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['android-orizzontale', { ...devices['Pixel 7'], viewport: { width: 915, height: 412 } }]]) {
+  const ctx = await browser.newContext(disp);
+  const pag = await ctx.newPage();
+  const errori = [];
+  pag.on('pageerror', (e) => errori.push(e.message));
+  pag.on('console', (m) => m.type() === 'error' && errori.push(m.text()));
+  await pag.goto(url);
+  await pag.waitForSelector('.titolo-pulsanti .primario', { timeout: 15000 });
+  await pag.waitForTimeout(800);
+  await pag.click(`.titolo-pulsanti ${tasto('Compendio')}`);
+  await pag.waitForSelector('.ui-compendio:not([hidden])', { timeout: 3000 }).catch(() => errori.push('il Compendio non si apre'));
+  const voci = await pag.evaluate(() => window.__dl.scene.getScene('Titolo').compendio.elenco());
+  const ids = new Set(voci.map((v) => v.id));
+  if (ids.size !== voci.length) errori.push('ci sono voci con lo stesso id');
+  for (const v of voci) {
+    const tutto = JSON.stringify(v);
+    if (/undefined|NaN|\[object/.test(tutto)) errori.push(`${v.nome}: ${tutto.match(/undefined|NaN|\[object/)[0]}`);
+    if (!v.testo && !v.apertura && !v.righe.length) errori.push(`${v.nome}: scheda vuota`);
+  }
+  const perCategoria = await pag.$$eval('.cmp-categoria', (b) => b.map((x) => x.querySelector('.cmp-conto').textContent));
+  if (perCategoria.length < 11 || perCategoria.some((c) => c.startsWith('0/') || c.endsWith('/0'))) errori.push(`categorie: ${perCategoria.join(' ')}`);
+  // ogni categoria: le voci si toccano e la scheda si riempie
+  const categorie = await pag.$$eval('.cmp-categoria', (b) => b.map((x) => x.dataset.categoria));
+  for (const c of categorie) {
+    await pag.click(`.cmp-categoria[data-categoria="${c}"]`);
+    const t = await controllaTasti(pag, '.cmp-voci');
+    if (t.piccoli.length) errori.push(`${c}: voci sotto i 44 punti (${t.piccoli[0]})`);
+    if (!(await pag.$eval('.cmp-scheda', (s) => s.textContent.length > 10))) errori.push(`${c}: scheda vuota`);
+  }
+  const testa = await controllaTasti(pag, '.cmp-testa');
+  if (testa.fuori.length || testa.piccoli.length) errori.push(`«Indietro» del Compendio: ${[...testa.fuori, ...testa.piccoli].join(', ')}`);
+  // un collegamento: dal Campanaro alla scheda della Cera
+  await pag.click('.cmp-categoria[data-categoria="nemici"]');
+  await pag.click('.cmp-voce[data-voce="capo-campanaro"]');
+  if (nome === 'desktop') await pag.screenshot({ path: 'prove/compendio-capo.png' });
+  await pag.click('.cmp-scheda .cmp-link:text-is("Cera")').catch(() => errori.push('il collegamento «Cera» non si tocca'));
+  const dove = await pag.$eval('.cmp-voce[aria-selected="true"]', (b) => b.dataset.voce).catch(() => '');
+  if (dove !== 'meccanica-cera') errori.push(`il collegamento porta a ${dove}`);
+  await pag.click('.cmp-categoria[data-categoria="armi"]');
+  await pag.click('.cmp-voce[data-voce="arma-candela"]');
+  if (nome !== 'desktop') await pag.screenshot({ path: 'prove/compendio-arma-android.png' });
+  if (nome === 'desktop') {
+    await pag.keyboard.press('ArrowDown');
+    if ((await pag.$eval('.cmp-voce[aria-selected="true"]', (b) => b.dataset.voce)) !== 'arma-falce') errori.push('la freccia giù non passa alla voce dopo');
+  }
+  await pag.keyboard.press('Escape');
+  if (!(await pag.evaluate(() => document.querySelector('.ui-compendio').hidden && !document.querySelector('.titolo-colonna').hidden))) errori.push('Esc non chiude il Compendio');
+  // dalla pausa: si apre, Esc riporta alla pausa
+  await pag.goto(`${url}?stanze`);
+  await pag.waitForFunction(() => window.__dl?.scene?.isActive('Stanze'), null, { timeout: 15000 });
+  await pag.waitForTimeout(700);
+  await pag.evaluate(() => window.__dl.scene.getScene('Stanze').apriPausa());
+  await pag.click(`.stanze-pausa-veglia ${tasto('Compendio')}`).catch(() => errori.push('nella pausa manca «Compendio»'));
+  if (!(await pag.evaluate(() => !document.querySelector('.stanze .ui-compendio').hidden))) errori.push('il Compendio non si apre dalla pausa');
+  await pag.keyboard.press('Escape');
+  if (!(await pag.evaluate(() => document.querySelector('.stanze .ui-compendio').hidden && !document.querySelector('.stanze-pausa-veglia').hidden && window.__dl.scene.getScene('Stanze').pausa))) errori.push('Esc dal Compendio non torna alla pausa');
+  await ctx.close();
+  if (errori.length) falliti++;
+  console.log(`${errori.length ? '✗' : '✓'} Compendio ${nome}: ${voci.length} voci (${perCategoria.join(' ')}), collegamenti, frecce, Esc, dalla pausa${errori.length ? '\n   errori: ' + errori.slice(0, 8).join(' | ') : ''}`);
+}
+
 // Suggerimenti della prima Veglia (4/12): «Muoviti» sparisce camminando, «Attacca» con J, poi «Scegli una porta» nell'ingresso
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });

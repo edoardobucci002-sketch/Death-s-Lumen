@@ -891,6 +891,12 @@ const tipo = (id) => N.NEMICI.find((t) => t.id === id);
     for (const arma of [AS.LANTERNA_STANZE, ...AS.ECHI_STANZE]) arma.livelli.forEach((L, i) => testi.push([`${arma.nome} liv. ${i + 1}`, L.testo]));
     const i0 = gdd.indexOf('**Le armi nelle stanze: 5 livelli'), i1 = gdd.indexOf('\n## ', i0 + 10);
     gdd.slice(i0, i1 < 0 ? undefined : i1).split('\n').forEach((riga, n) => testi.push([`GDD, «Le armi nelle stanze», riga ${n + 1}`, riga]));
+    // il Compendio (4/12): le parole scritte a mano per chi gioca seguono il glossario anche loro
+    const CO = D('compendio');
+    for (const g of CO.GLOSSARIO) testi.push([`Compendio, glossario «${g.parola}»`, g.testo]);
+    for (const m of CO.MECCANICHE) testi.push([`Compendio, «${m.nome}»`, `${m.apertura} ${m.testo}`]);
+    for (const c of CO.CATEGORIE) testi.push([`Compendio, categoria «${c.nome}»`, c.intro]);
+    for (const [k, t] of Object.entries(CO.NEMICI_TESTI)) testi.push([`Compendio, nemico ${k}`, t]);
     for (const [dove, testo] of testi) for (const v of GL.VIETATE) if (v.cerca.test(String(testo))) diff.push(`Glossario, ${dove}: «${String(testo).match(v.cerca)[0]}» non è nel glossario, usa ${v.usa}`);
     controlli += testi.length;
   }

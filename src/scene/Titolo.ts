@@ -2,7 +2,7 @@
  * Titolo: la prima schermata del gioco (tappa del 4/12, al posto del menu dei personaggi del survivor). Dietro, una stanza
  * della cripta al buio con il Lampionaio fermo nella sua luce (disegnata da Phaser, a pixel interi); davanti, in HTML, il logo,
  * il sottotitolo e i pulsanti: GIOCA (o CONTINUA e NUOVA VEGLIA se c'è una Veglia salvata), IL LAMPIONAIO, COME SI GIOCA,
- * IMPOSTAZIONI. La prima volta GIOCA passa dalla presentazione del Lampionaio (src/sistema/presentazione.ts).
+ * IMPOSTAZIONI, COMPENDIO (la wiki, src/sistema/compendio.ts). La prima volta GIOCA passa dalla presentazione del Lampionaio (src/sistema/presentazione.ts).
  * Si entra e si esce con una dissolvenza a retino. Su telefono e tablet in verticale chiede di ruotarli.
  * Tastiera: frecce su e giù tra i pulsanti, Invio, Esc chiude le finestre. Indietro chiude le finestre; dal titolo esce.
  * Il survivor non si vede più da qui: lo apre solo il Laboratorio (scheda Schermate).
@@ -22,6 +22,7 @@ import { caricaVeglia, cancellaVeglia } from '../sistema/veglia-salvata';
 import { Impostazioni } from '../sistema/impostazioni';
 import { ComeSiGioca } from '../sistema/come-si-gioca';
 import { Presentazione } from '../sistema/presentazione';
+import { Compendio } from '../sistema/compendio';
 import { presentazioneVista, segnaPresentazione } from '../sistema/tutorial';
 import { adattaScritte, avvisoRuota, chiudiConferma, conferma, dissolvenza, scrittaPixel, tastoScritta, testoLungo } from '../sistema/ui-stanze';
 import type { Stanze } from './Stanze';
@@ -34,6 +35,7 @@ export class Titolo extends Phaser.Scene {
   private impostazioni!: Impostazioni;
   private come!: ComeSiGioca;
   private presentazione!: Presentazione;
+  compendio!: Compendio; // pubblico per il LAB e le prove
   private giocatore!: Phaser.GameObjects.Sprite;
   private buio!: Phaser.GameObjects.Image;
   private alone!: Phaser.GameObjects.Image;
@@ -78,6 +80,7 @@ export class Titolo extends Phaser.Scene {
     this.impostazioni = new Impostazioni(this.radice, true, () => this.torna(), { cancellato: () => this.componi() });
     this.come = new ComeSiGioca(this.radice, () => this.torna());
     this.presentazione = new Presentazione(this.radice, this, () => this.torna());
+    this.compendio = new Compendio(this.radice, this, () => this.torna());
     this.ruota = avvisoRuota();
     if (FIRMA) {
       const f = document.createElement('span');
@@ -153,11 +156,16 @@ export class Titolo extends Phaser.Scene {
     } else {
       pulsanti.append(tastoScritta('Gioca', () => this.gioca(), 'primario'));
     }
-    pulsanti.append(
+    // i pulsanti secondari in due colonne: Il Lampionaio e Compendio, Come si gioca e Impostazioni
+    const altri = document.createElement('div');
+    altri.className = 'titolo-secondari';
+    altri.append(
       tastoScritta('Il Lampionaio', () => this.apri(() => this.presentazione.apri(null)), 'secondario piccolo'),
+      tastoScritta('Compendio', () => this.apri(() => this.compendio.apri()), 'secondario piccolo'),
       tastoScritta('Come si gioca', () => this.apri(() => this.come.apri()), 'secondario piccolo'),
       tastoScritta('Impostazioni', () => this.apri(() => this.impostazioni.apri()), 'secondario piccolo'),
     );
+    pulsanti.append(altri);
     const parti: HTMLElement[] = [this.logo, testoLungo(TITOLO.sottotitolo, 'stanze-testo titolo-sottotitolo'), pulsanti];
     if (matchMedia('(pointer: fine)').matches) parti.push(testoLungo(TITOLO.rigaComputer, 'stanze-testo titolo-riga'));
     this.principale.replaceChildren(...parti);
@@ -205,14 +213,16 @@ export class Titolo extends Phaser.Scene {
     if (this.impostazioni.eAperta) this.impostazioni.indietro();
     else if (this.come.eAperta) this.come.chiudi();
     else if (this.presentazione.eAperta) this.presentazione.chiudi();
+    else if (this.compendio.eAperto) this.compendio.chiudi();
     else return false;
     return true;
   }
 
   /** Per il Laboratorio e le prove: apre una delle finestre del titolo. */
-  labApri(cosa: 'impostazioni' | 'come' | 'presentazione'): void {
+  labApri(cosa: 'impostazioni' | 'come' | 'presentazione' | 'compendio'): void {
     this.indietro();
     if (cosa === 'impostazioni') this.apri(() => this.impostazioni.apri());
+    else if (cosa === 'compendio') this.apri(() => this.compendio.apri());
     else if (cosa === 'come') this.apri(() => this.come.apri());
     else this.apri(() => this.presentazione.apri(null));
   }
@@ -243,6 +253,7 @@ export class Titolo extends Phaser.Scene {
     this.impostazioni.disponi();
     this.come.disponi();
     this.presentazione.disponi();
+    this.compendio.disponi();
   }
 
   /** Frecce su e giù: si passa da un pulsante all'altro della finestra in vista; Esc chiude le finestre. */

@@ -17,6 +17,7 @@ import type { Menu } from '../scene/Menu';
 import type { Stanze } from '../scene/Stanze';
 import type { Titolo } from '../scene/Titolo';
 import { azzeraTutorial } from './tutorial';
+import { VISTA_LAB, dimenticaScoperte, quanteScoperte } from './scoperte';
 import type { DirezioneColpo, PuntoStanza } from './lab-stanze';
 import { ARMI_COMUNI, ARMI_INIZIALI } from '../data/armi';
 import { MOSAICI_STANZE } from '../data/mosaici';
@@ -689,7 +690,7 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
     const p = partita();
     const vai = (nome: string, fnz: () => void): HTMLElement => tasto(nome, () => { mostra(false); fnz(); });
     // il titolo del gioco a stanze (4/12): apre la scena e poi la finestra chiesta
-    const alTitolo = (cosa?: 'impostazioni' | 'come' | 'presentazione'): void => {
+    const alTitolo = (cosa?: 'impostazioni' | 'come' | 'presentazione' | 'compendio'): void => {
       avviaScena(gioco, 'Titolo');
       if (!cosa) return;
       const prova = (n = 0): void => { const t = gioco.scene.isActive('Titolo') ? (gioco.scene.getScene('Titolo') as Titolo) : null; if (t) t.labApri(cosa); else if (n < 30) setTimeout(() => prova(n + 1), 100); };
@@ -702,8 +703,16 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
         vai('Presentazione del Lampionaio', () => alTitolo('presentazione')),
         vai('Come si gioca', () => alTitolo('come')),
         vai('Impostazioni', () => alTitolo('impostazioni')),
+        vai('Compendio', () => alTitolo('compendio')),
         vai('Suggerimenti da capo', () => { azzeraTutorial(); avviaScena(gioco, 'Stanze'); }),
       ),
+      titolo('Compendio (la wiki del gioco)'),
+      riga(
+        tasto(VISTA_LAB.daNuovo ? 'Vista: giocatore nuovo' : 'Vista: tutto aperto', () => { VISTA_LAB.daNuovo = !VISTA_LAB.daNuovo; ridisegna(); }, VISTA_LAB.daNuovo ? 'acceso' : ''),
+        tasto('Dimentica le scoperte', () => { dimenticaScoperte(); ridisegna(); }, 'rosso'),
+        el('span', 'lab-stato', `Voci scoperte: ${quanteScoperte()}`),
+      ),
+      el('p', 'lab-nota', 'Il Compendio oggi è tutto aperto (COMPENDIO.tuttoAperto in src/data/compendio.ts). «Vista: giocatore nuovo» lo mostra come lo vedrebbe chi non ha ancora scoperto niente: le voci non incontrate diventano «???» con il modo per sbloccarle. Le scoperte si registrano già giocando (armi, Echi, doni, Unioni presi, i loro stati, i nemici, le stanze speciali, le meccaniche successe) e si salvano entrando in ogni stanza.'),
       el('p', 'lab-nota', '«Suggerimenti da capo» dimentica i suggerimenti visti e la presentazione e apre una Veglia nuova: i suggerimenti ricompaiono uno alla volta. Il titolo dopo l\'azzeramento mostra di nuovo la presentazione al primo GIOCA.'),
       titolo('Survivor (congelato: si apre solo da qui)'),
       riga(

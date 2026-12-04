@@ -66,6 +66,10 @@ import { COLPI } from '../data/armi';
 import { audioAttivo, impostaAudio, suona } from '../sistema/audio';
 import { Impostazioni } from '../sistema/impostazioni';
 import { ComeSiGioca } from '../sistema/come-si-gioca';
+import { Compendio } from '../sistema/compendio';
+import { registra, salvaScoperte } from '../sistema/scoperte';
+import { AFFINITA_ARMI } from '../data/stati';
+import { UNIONI_STANZE as UNIONI_SCOPERTE } from '../data/unioni-stanze';
 import { Tutorial, type LetturaTutorial } from '../sistema/tutorial';
 import { TITOLO } from '../data/titolo';
 import { adattaScritte, avvisoRuota, chiudiConferma, conferma, dissolvenza, pannello, scrittaPixel as scrittaUi, tastoScritta as tastoUi } from '../sistema/ui-stanze';
@@ -147,6 +151,8 @@ export class Stanze extends Phaser.Scene {
   private avvisoRuota!: HTMLElement;
   private impostazioni!: Impostazioni; // dalla pausa (4/12)
   private come!: ComeSiGioca;
+  compendio!: Compendio; // la wiki, dalla pausa (4/12)
+  private attesaScoperte = 0; // secondi alla prossima lettura delle scoperte del Compendio
   tutorial!: Tutorial; // i suggerimenti della prima Veglia (4/12)
   private readonly lettura: LetturaTutorial = { x: 0, y: 0, telefono: false, fermo: false, colpi: 0, nemici: 0, avviso: false, schivate: 0, abilitaPronta: false, abilitaUsata: 0, porteAperte: false, carteAperte: false, sorsi: 0 };
   private colpiTirati = 0; // colpi della Lanterna in questa Veglia, anche a vuoto (per i suggerimenti)
@@ -425,6 +431,7 @@ export class Stanze extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.ridimensiona, this);
       this.tutorial.distruggi();
+      salvaScoperte();
       esciDallaPartita();
       this.game.events.off('sfondo', this.apriPausa, this);
       window.removeEventListener('keydown', this.tasto);
@@ -456,6 +463,10 @@ export class Stanze extends Phaser.Scene {
     // il passaggio a retino tra due stanze: a metà si cambia stanza
     if (this.passaggio > 0 && !this.pausa && !this.pausaLab && !this.ruota) this.avanzaPassaggio(delta / 1000);
     if (this.tutorial.attivo && !this.pausa && !this.pausaLab && !this.ruota && !this.morto) this.tutorial.aggiorna(this.leggiTutorial(), delta / 1000);
+    if ((this.attesaScoperte -= delta / 1000) <= 0) {
+      this.attesaScoperte = 1;
+      this.leggiScoperte();
+    }
     if (this.fermo()) {
       this.accumulo = 0;
       this.disegna(0);
@@ -633,6 +644,7 @@ export class Stanze extends Phaser.Scene {
     else if (!chiudiConferma(this.radice)) {
       if (this.impostazioni.eAperta) this.impostazioni.indietro();
       else if (this.come.eAperta) this.come.chiudi();
+      else if (this.compendio.eAperto) this.compendio.chiudi();
     }
     return true;
   }
@@ -642,6 +654,48 @@ export class Stanze extends Phaser.Scene {
     if (this.uscendo) return;
     this.uscendo = true;
     dissolvenza(this.radice, 'esce', TITOLO.dissolvenza, () => this.scene.start('Titolo'));
+  }
+
+  /**
+   * Le scoperte del Compendio (4/12), una volta al secondo: armi, Echi, doni e Unioni presi, i loro stati, i nemici in campo,
+   * il tipo di stanza, le meccaniche successe. Si salvano sul dispositivo una volta per stanza. Il bot non registra niente.
+   * Oggetti rotti e reazioni fatte si collegheranno quando lo sblocco del Compendio si accende (vedi roadmap).
+   */
+  private leggiScoperte(): void {
+    if (this.bot) return;
+    registra('arma-lanterna');
+    registra('abilita-cerchio');
+    registra('mappa-mondo');
+    registra('meccanica-veglia');
+    const aff = new Set<string>(['luce']);
+    for (const p of this.arsenale.possedute) {
+      registra(`arma-${p.arma.id}`);
+      const a = (AFFINITA_ARMI as Record<string, string>)[p.arma.id];
+      if (a) aff.add(a);
+      registra('meccanica-echi');
+    }
+    for (const a of aff) registra(`stato-${a}`);
+    if (aff.size > 1) registra('stati-reazioni');
+    registra('stati-affinita');
+    for (const id of Object.keys(this.percorso.passivi)) if (this.percorso.passivi[id as IdDono]) registra(`dono-${id}`);
+    for (const u of UNIONI_SCOPERTE) if (this.arsenale.unitaId(u.arma)) registra(`unione-${u.id}`);
+    if (this.nemici.vivi() > 0) {
+      registra('nemico-ricaduto');
+      registra('nemico-cantore');
+      registra('meccanica-avvisi');
+    }
+    const tipo = this.percorso.qui.tipo;
+    if (tipo === 'campanaro') registra('capo-campanaro');
+    if (tipo === 'boss') { registra('capo-seth'); registra('mappa-capo'); }
+    if (tipo === 'tesoro') registra('mappa-tesoro');
+    if (tipo === 'sosta') registra('mappa-sosta');
+    if (this.percorso.chiavi > 0) registra('oggetto-chiave');
+    if (this.colpiTirati > 0) registra('meccanica-attacco');
+    if (this.grazia > 0) registra('meccanica-grazia');
+    if (this.sorsiBevuti > 0) registra('meccanica-fiaschetta');
+    if (this.doni.aperta) { registra('meccanica-carte'); registra('rarita-fioca'); }
+    if (this.ferite > 0) registra('meccanica-quiete');
+    if (this.colpiTirati > 0) registra('meccanica-danno');
   }
 
   /** Lo stato che serve ai suggerimenti, nello stesso oggetto di sempre. */
@@ -677,7 +731,7 @@ export class Stanze extends Phaser.Scene {
   }
 
   riprendi(): void {
-    if (this.impostazioni.eAperta || this.come.eAperta) return; // prima si chiudono loro
+    if (this.impostazioni.eAperta || this.come.eAperta || this.compendio.eAperto) return; // prima si chiudono loro
     this.pausa = false;
     this.doni.sospesa = false;
     this.pannelloPausa.hidden = true;
@@ -1122,6 +1176,7 @@ export class Stanze extends Phaser.Scene {
    * sono sempre gli stessi per quella stanza (i rompibili già rotti restano rotti); una stanza già ripulita è vuota e aperta.
    */
   entraInStanza(i: number, da: Muro | null, ripresa = false): void {
+    salvaScoperte(); // le scoperte del Compendio si scrivono sul dispositivo una volta per stanza
     if (!ripresa) this.percorso.qui.rotti = this.rompibili.rotti(); // la stanza che si lascia ricorda cosa è rotto
     // il punto di controllo (19/11): la Veglia si salva prima di entrare; riprendendola si rifà questo stesso ingresso
     const foto = this.fotografaVeglia(i, da);
@@ -1505,11 +1560,13 @@ export class Stanze extends Phaser.Scene {
     riga.append(
       tastoUi('Impostazioni', () => { this.pannelloPausa.hidden = true; this.impostazioni.apri(); }, 'piccolo'),
       tastoUi('Come si gioca', () => { this.pannelloPausa.hidden = true; this.come.apri(); }, 'piccolo'),
+      tastoUi('Compendio', () => { this.pannelloPausa.hidden = true; this.compendio.apri(); }, 'piccolo'),
       tastoUi('Torna al titolo', () => conferma(this.pannelloPausa, 'Tornare al titolo? La Veglia resta salvata all\'ingresso di questa stanza.', 'Titolo', () => this.alTitolo()), 'piccolo'),
     );
     this.pannelloPausa.append(this.scrittaPixel('Pausa', 'stanze-titolo'), this.mappaPausa, riprendi, riga);
     this.impostazioni = new Impostazioni(this.radice, false, torna);
     this.come = new ComeSiGioca(this.radice, torna);
+    this.compendio = new Compendio(this.radice, this, torna);
     this.minimappa = document.createElement('canvas');
     this.minimappa.className = 'stanze-minimappa';
     this.avvisoRuota = avvisoRuota();
@@ -1614,6 +1671,7 @@ export class Stanze extends Phaser.Scene {
     adattaScritte(this.radice, m);
     this.impostazioni?.disponi();
     this.come?.disponi();
+    this.compendio?.disponi();
     this.tutorial?.disponi();
   }
 
@@ -1632,6 +1690,7 @@ export class Stanze extends Phaser.Scene {
       if (this.radice.querySelector('.ui-conferma')) return; // la conferma si chiude da sola con Esc
       if (this.impostazioni.eAperta) this.impostazioni.chiudi();
       else if (this.come.eAperta) this.come.chiudi();
+      else if (this.compendio.eAperto) return; // il Compendio gestisce i suoi tasti
       else if (this.pausa) this.riprendi();
       else this.apriPausa();
     } else if (e.code === 'KeyJ') {

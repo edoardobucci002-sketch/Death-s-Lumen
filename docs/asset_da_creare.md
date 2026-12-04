@@ -32,6 +32,7 @@ Per la fetta verticale **non serve disegnare niente in anticipo**: ogni pezzo na
 | **Vetrate nella Cappella** (5 finestre, accese e spente) | Cappella | oggi un elenco di testo con le caselle della Cappella |
 | **Schermata del titolo** (4/12): **logo «DEATH'S LUMEN»** (oggi scritto in Tiny5 nel colore del personaggio, fino a 9 volte), **sfondo** (oggi una stanza doppia della cripta al buio con il Lampionaio fermo nella luce, a destra) e **pulsanti** (oggi rettangoli dal codice: il primo pieno arancione, gli altri scuri con il bordo arancione, almeno 44 punti) | titolo, pausa, fine, impostazioni | segnaposto dal codice (`src/scene/Titolo.ts`, `src/sistema/ui-stanze.ts`); il logo può essere un'immagine di qualsiasi misura: il gioco la ingrandisce a pixel interi fino al 42% della larghezza |
 | **«Ruota il telefono»**: piccolo disegno del telefono che gira (oggi 40 × 28 dal codice) | telefono in verticale, titolo e Veglia | segnaposto dal codice (`avvisoRuota` in `src/sistema/ui-stanze.ts`) |
+| **Compendio** (4/12): cornici delle tre colonne, segno della voce scelta, segno «???» delle voci chiuse; icone per le voci che oggi non ne hanno (Rarità, Reazioni, Meccaniche, Glossario, Mappa, Tesoro, Sosta) | Compendio | oggi riquadri scuri dal codice e voci senza icona; gli sprite e le icone che esistono si usano già |
 | **Riquadro dei suggerimenti** (tutorial della prima Veglia) | in alto al centro durante la prima Veglia | oggi un rettangolo scuro con il bordo arancione, titolo in Tiny5 e una riga in EB Garamond |
 
 ## Survivor
