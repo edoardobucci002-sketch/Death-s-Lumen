@@ -8,6 +8,7 @@ import { Avvio } from './scene/Avvio';
 import { Gioco } from './scene/Gioco';
 import { Menu } from './scene/Menu';
 import { Stanze } from './scene/Stanze';
+import { Titolo } from './scene/Titolo';
 import { preparaAudio } from './sistema/audio';
 import { calcolaMisure } from './sistema/pixel';
 import { avviaAggiornamenti } from './sistema/aggiornamenti';
@@ -17,10 +18,11 @@ import { avviaCrt } from './sistema/crt';
 
 const m = calcolaMisure();
 
-/** Tasto Indietro: in partita (survivor o gioco a stanze) apre la pausa; fuori dalla partita lo gestisce il sistema. */
+/** Tasto Indietro: in partita (survivor o gioco a stanze) apre la pausa; nel titolo chiude le finestre; altrove lo gestisce il sistema. */
 function indietro(): boolean {
   if (gioco.scene.isActive('Gioco')) return (gioco.scene.getScene('Gioco') as Gioco).indietro();
   if (gioco.scene.isActive('Stanze')) return (gioco.scene.getScene('Stanze') as Stanze).indietro();
+  if (gioco.scene.isActive('Titolo')) return (gioco.scene.getScene('Titolo') as Titolo).indietro();
   return false;
 }
 
@@ -37,7 +39,7 @@ const gioco = new Phaser.Game({
   fps: { target: 60, forceSetTimeOut: false },
   // i comandi li gestisce src/sistema/comandi.ts, non Phaser
   input: { keyboard: false, mouse: false, touch: false, gamepad: false },
-  scene: [Avvio, Menu, Gioco, Stanze],
+  scene: [Avvio, Titolo, Menu, Gioco, Stanze],
 });
 gioco.registry.set('scala', m.scala);
 // effetto CRT (src/sistema/crt.ts): un velo sopra la tela, appena Phaser l'ha creata

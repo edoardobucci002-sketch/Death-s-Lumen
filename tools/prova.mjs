@@ -183,7 +183,7 @@ for (const [nome, disp] of casi) {
   pag.on('console', (m) => m.type() === 'error' && errori.push(m.text()));
   // meta progressione: il Becchino è bloccato; con 250 Cera nel salvataggio si sblocca dalla scheda
   await pag.addInitScript(() => localStorage.setItem('dl-salvataggio', JSON.stringify({ versione: 1, cera: 250, sbloccati: ['lampionaio'] })));
-  await pag.goto(url);
+  await pag.goto(`${url}?menu`); // dal 4/12 il menu dei personaggi è quello del survivor, non più la prima schermata
   await pag.waitForSelector('.menu .scheda h2', { timeout: 15000 }).catch(() => errori.push('il menu non compare'));
   await pag.waitForTimeout(400);
   await pag.screenshot({ path: `prove/menu-${nome}.png` });
@@ -542,7 +542,7 @@ for (const [nome, indirizzo, prova] of eventi) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
   const pag = await ctx.newPage();
   await pag.goto(url);
-  await pag.waitForSelector('.menu', { timeout: 15000 }).catch(() => {});
+  await pag.waitForSelector('.titolo', { timeout: 15000 }).catch(() => {});
   const ok = !(await pag.$('.firma'));
   if (!ok) falliti++;
   console.log(`${ok ? '✓' : '✗'} nessuna firma nella versione normale`);
@@ -966,6 +966,169 @@ for (const [nome, viewport] of [['computer', { width: 1280, height: 800 }], ['ta
   await ctx.close();
 }
 
+// Titolo (4/12): logo e pulsanti dentro lo schermo e larghi almeno 44 punti; GIOCA la prima volta passa dalla presentazione
+// del Lampionaio e poi entra nella Veglia; in verticale sul telefono chiede di ruotare. Su computer anche «Come si gioca»,
+// le impostazioni (che restano sul dispositivo), i suggerimenti della prima Veglia, la pausa nuova e la fine con «Titolo».
+const tasto = (testo) => `button:has(canvas[aria-label="${testo}"])`;
+const controllaTasti = (pag, dove) => pag.evaluate((sel) => {
+  const fuori = [], piccoli = [];
+  for (const b of document.querySelectorAll(`${sel} button`)) {
+    if (!b.offsetParent) continue;
+    const r = b.getBoundingClientRect(), n = b.querySelector('canvas')?.getAttribute('aria-label') ?? b.getAttribute('aria-label');
+    if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) fuori.push(n);
+    if (r.width < 43.5 || r.height < 43.5) piccoli.push(`${n} ${Math.round(r.width)}×${Math.round(r.height)}`);
+  }
+  return { fuori, piccoli };
+}, dove);
+for (const [nome, disp] of [
+  ['titolo-desktop', { viewport: { width: 1280, height: 800 } }],
+  ['titolo-iphone-orizzontale', { ...devices['iPhone 13'], viewport: { width: 844, height: 390 } }],
+  ['titolo-android-orizzontale', { ...devices['Pixel 7'], viewport: { width: 915, height: 412 } }],
+  ['titolo-iphone-verticale', devices['iPhone 13']],
+]) {
+  const ctx = await browser.newContext(disp);
+  const pag = await ctx.newPage();
+  const errori = [];
+  pag.on('pageerror', (e) => errori.push(e.message));
+  pag.on('console', (m) => m.type() === 'error' && errori.push(m.text()));
+  await pag.goto(url);
+  await pag.waitForSelector('.titolo-pulsanti .primario', { timeout: 15000 }).catch(() => errori.push('il titolo non compare'));
+  await pag.waitForTimeout(800); // la dissolvenza a retino
+  if (await pag.$('.ui-velo')) errori.push('il velo della dissolvenza resta sopra il titolo');
+  const verticale = nome.endsWith('verticale');
+  const ruota = await pag.evaluate(() => document.querySelector('.titolo .stanze-ruota')?.hidden === false);
+  if (ruota !== verticale) errori.push(verticale ? 'in verticale non chiede di ruotare' : 'in orizzontale chiede di ruotare');
+  let nota = '';
+  if (!verticale) {
+    const t = await controllaTasti(pag, '.titolo-colonna');
+    if (t.fuori.length) errori.push(`fuori dallo schermo: ${t.fuori.join(', ')}`);
+    if (t.piccoli.length) errori.push(`sotto i 44 punti: ${t.piccoli.join(', ')}`);
+    const logo = await pag.evaluate(() => { const r = document.querySelector('.titolo-logo').getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth / 2 + 40; });
+    if (!logo) errori.push('il logo non sta nella metà sinistra');
+    await pag.screenshot({ path: `prove/${nome}.png` });
+    // GIOCA, la prima volta: la presentazione, poi «Inizia la Veglia»
+    await pag.click('.titolo-pulsanti .primario');
+    await pag.waitForSelector('.ui-presentazione:not([hidden])', { timeout: 3000 }).catch(() => errori.push('GIOCA non mostra la presentazione'));
+    await pag.waitForTimeout(200);
+    if (nome !== 'titolo-iphone-orizzontale') await pag.screenshot({ path: `prove/${nome}-presentazione.png` });
+    await pag.click('.ui-presentazione .primario').catch(() => errori.push('«Inizia la Veglia» non toccabile'));
+    await pag.waitForFunction(() => window.__dl.scene.isActive('Stanze') && !window.__dl.scene.isActive('Titolo'), null, { timeout: 5000 }).catch(() => errori.push('la Veglia non parte dal titolo'));
+    if (await pag.evaluate(() => localStorage.getItem('dl-presentazione')) !== '1') errori.push('la presentazione non resta vista');
+    nota = ', presentazione e Veglia';
+  } else {
+    await pag.screenshot({ path: `prove/${nome}.png` });
+  }
+  if (nome === 'titolo-desktop') {
+    // di nuovo al titolo dopo essere entrati in una stanza (la Veglia si salva lì): c'è «Continua»
+    await pag.evaluate(() => { const s = window.__dl.scene.getScene('Stanze'), m = s.mappa; s.lab.vaiAllaStanza(m.stanze[m.ingresso].vicine.find((v) => v >= 0)); });
+    await pag.goto(url);
+    await pag.waitForSelector('.titolo-pulsanti .primario', { timeout: 15000 });
+    await pag.waitForTimeout(800); // la dissolvenza a retino
+    if (!(await pag.$(`.titolo-pulsanti ${tasto('Continua')}`))) errori.push('con la Veglia salvata manca «Continua»');
+    await pag.click(`.titolo-pulsanti ${tasto('Come si gioca')}`);
+    await pag.waitForSelector('.ui-come:not([hidden])', { timeout: 2000 }).catch(() => errori.push('«Come si gioca» non si apre'));
+    const righe = await pag.$$eval('.ui-come-riga', (r) => r.length);
+    if (righe < 5) errori.push(`«Come si gioca» ha ${righe} righe`);
+    await pag.screenshot({ path: 'prove/titolo-come-si-gioca.png' });
+    await pag.keyboard.press('Escape');
+    if (!(await pag.evaluate(() => document.querySelector('.ui-come').hidden && !document.querySelector('.titolo-colonna').hidden))) errori.push('Esc non chiude «Come si gioca»');
+    await pag.click(`.titolo-pulsanti ${tasto('Impostazioni')}`);
+    await pag.waitForSelector('.ui-impostazioni:not([hidden])', { timeout: 2000 }).catch(() => errori.push('le impostazioni non si aprono'));
+    const suoniPrima = await pag.evaluate(() => localStorage.getItem('dl-audio'));
+    await pag.click('.ui-impostazioni .ui-interruttore >> nth=0');
+    const suoniDopo = await pag.evaluate(() => localStorage.getItem('dl-audio'));
+    if (suoniPrima === suoniDopo) errori.push('l\'interruttore dei suoni non cambia niente');
+    await pag.click('.ui-impostazioni .ui-interruttore >> nth=0');
+    await pag.screenshot({ path: 'prove/titolo-impostazioni.png' });
+    // «Cancella i progressi»: chiede conferma; Esc chiude solo la conferma
+    await pag.click(`.ui-impostazioni ${tasto('Cancella i progressi')}`);
+    if (!(await pag.$('.ui-conferma'))) errori.push('«Cancella i progressi» non chiede conferma');
+    await pag.keyboard.press('Escape');
+    if ((await pag.$('.ui-conferma')) || (await pag.evaluate(() => document.querySelector('.ui-impostazioni').hidden))) errori.push('Esc non chiude solo la conferma');
+    await pag.evaluate(() => window.__dl.scene.getScene('Titolo').indietro());
+    if (!(await pag.evaluate(() => document.querySelector('.ui-impostazioni').hidden))) errori.push('Indietro non chiude le impostazioni');
+    // frecce: il fuoco passa da un pulsante all'altro
+    await pag.keyboard.press('ArrowDown');
+    await pag.keyboard.press('ArrowDown');
+    if (!(await pag.evaluate(() => document.activeElement?.closest('.titolo-pulsanti')))) errori.push('le frecce non scelgono i pulsanti');
+    nota += ', Come si gioca, impostazioni, conferma, frecce';
+  }
+  await ctx.close();
+  if (errori.length) falliti++;
+  console.log(`${errori.length ? '✗' : '✓'} ${nome}: ${verticale ? 'chiede di ruotare' : 'pulsanti dentro lo schermo e da 44 punti'}${nota}${errori.length ? '\n   errori: ' + errori.join(' | ') : ''}`);
+}
+
+// Suggerimenti della prima Veglia (4/12): «Muoviti» sparisce camminando, «Attacca» con J, poi «Scegli una porta» nell'ingresso
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const pag = await ctx.newPage();
+  const errori = [];
+  pag.on('pageerror', (e) => errori.push(e.message));
+  await pag.goto(`${url}?stanze&tutorial=1`);
+  await pag.waitForFunction(() => window.__dl?.scene?.isActive('Stanze'), null, { timeout: 15000 });
+  const visto = () => pag.evaluate(() => window.__dl.scene.getScene('Stanze').tutorial.visibile());
+  await pag.waitForTimeout(700);
+  if ((await visto()) !== 'muoviti') errori.push(`all'inizio si vede ${await visto()} invece di «Muoviti»`);
+  await pag.screenshot({ path: 'prove/tutorial-muoviti.png' });
+  await pag.keyboard.down('KeyD');
+  await pag.waitForTimeout(900);
+  await pag.keyboard.up('KeyD');
+  await pag.waitForTimeout(200);
+  if ((await visto()) !== 'attacca') errori.push(`dopo la camminata si vede ${await visto()} invece di «Attacca»`);
+  await pag.keyboard.press('KeyJ');
+  await pag.waitForTimeout(900);
+  const dopo = await visto();
+  if (dopo !== 'porta') errori.push(`dopo il colpo si vede ${dopo} invece di «Scegli una porta»`);
+  await pag.click('.tutorial-chiudi').catch(() => errori.push('la X del suggerimento non si tocca'));
+  if (await visto()) errori.push('la X non chiude il suggerimento');
+  const salvati = await pag.evaluate(() => JSON.parse(localStorage.getItem('dl-tutorial') ?? '[]'));
+  if (salvati.length !== 3) errori.push(`suggerimenti ricordati: ${salvati.join(', ')}`);
+  await ctx.close();
+  if (errori.length) falliti++;
+  console.log(`${errori.length ? '✗' : '✓'} suggerimenti: Muoviti › Attacca › Scegli una porta, la X li chiude, restano ricordati${errori.length ? '\n   errori: ' + errori.join(' | ') : ''}`);
+}
+
+// Pausa e fine del gioco a stanze (4/12), sul telefono in orizzontale: Impostazioni e ritorno, Indietro, «Torna al titolo»
+// con conferma; «Sei caduto» con stanze, tempo, Riprova e Titolo
+{
+  const ctx = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 915, height: 412 } });
+  const pag = await ctx.newPage();
+  const errori = [];
+  pag.on('pageerror', (e) => errori.push(e.message));
+  await pag.goto(`${url}?stanze`);
+  await pag.waitForFunction(() => window.__dl?.scene?.isActive('Stanze'), null, { timeout: 15000 });
+  await pag.waitForTimeout(700);
+  await pag.click('.stanze-tasto-pausa');
+  await pag.waitForTimeout(200);
+  const t = await controllaTasti(pag, '.stanze-pausa-veglia');
+  if (t.fuori.length) errori.push(`pausa, fuori dallo schermo: ${t.fuori.join(', ')}`);
+  if (t.piccoli.length) errori.push(`pausa, sotto i 44 punti: ${t.piccoli.join(', ')}`);
+  await pag.screenshot({ path: 'prove/stanze-pausa-nuova.png' });
+  await pag.click(`.stanze-pausa-veglia ${tasto('Impostazioni')}`);
+  if (!(await pag.evaluate(() => !document.querySelector('.stanze .ui-impostazioni').hidden && document.querySelector('.stanze-pausa-veglia').hidden))) errori.push('le impostazioni non prendono il posto della pausa');
+  await pag.evaluate(() => window.__dl.scene.getScene('Stanze').indietro());
+  if (!(await pag.evaluate(() => document.querySelector('.stanze .ui-impostazioni').hidden && !document.querySelector('.stanze-pausa-veglia').hidden))) errori.push('Indietro non riporta dalle impostazioni alla pausa');
+  if (!(await pag.evaluate(() => window.__dl.scene.getScene('Stanze').pausa))) errori.push('Indietro ha ripreso la partita');
+  await pag.click(`.stanze-pausa-veglia ${tasto('Torna al titolo')}`);
+  if (!(await pag.$('.ui-conferma'))) errori.push('«Torna al titolo» non chiede conferma');
+  await pag.click(`.ui-conferma ${tasto('Titolo')}`);
+  await pag.waitForFunction(() => window.__dl.scene.isActive('Titolo'), null, { timeout: 5000 }).catch(() => errori.push('dalla pausa non si torna al titolo'));
+  // la fine: di nuovo nella Veglia, si cade
+  await pag.goto(`${url}?stanze`);
+  await pag.waitForFunction(() => window.__dl?.scene?.isActive('Stanze'), null, { timeout: 15000 });
+  await pag.evaluate(() => window.__dl.scene.getScene('Stanze').ferisci(9999, true));
+  await pag.waitForSelector('.stanze-fine:not([hidden])', { timeout: 6000 }).catch(() => errori.push('«Sei caduto» non compare'));
+  const fine = await pag.evaluate(() => Array.from(document.querySelectorAll('.stanze-fine canvas'), (c) => c.getAttribute('aria-label')));
+  for (const parola of ['Sei caduto', 'Riprova', 'Titolo']) if (!fine.includes(parola)) errori.push(`nella fine manca «${parola}»`);
+  if (!fine.some((f) => f?.startsWith('Tempo '))) errori.push('nella fine manca il tempo');
+  await pag.screenshot({ path: 'prove/stanze-fine-nuova.png' });
+  await pag.click(`.stanze-fine ${tasto('Titolo')}`);
+  await pag.waitForFunction(() => window.__dl.scene.isActive('Titolo'), null, { timeout: 5000 }).catch(() => errori.push('dalla fine non si torna al titolo'));
+  await ctx.close();
+  if (errori.length) falliti++;
+  console.log(`${errori.length ? '✗' : '✓'} pausa e fine delle stanze: Impostazioni e ritorno, Indietro, Torna al titolo con conferma, Sei caduto con tempo, Riprova e Titolo${errori.length ? '\n   errori: ' + errori.join(' | ') : ''}`);
+}
+
 // Gioco a stanze (pivot del 12/11, passo 2 della fetta): in orizzontale su computer e telefoni; in verticale chiede di ruotare.
 // Il Lampionaio cammina, i muri lo fermano (i piedi arrivano al bordo dell'area camminabile e non oltre), la pausa si apre e si chiude.
 for (const [nome, disp] of [
@@ -1024,7 +1187,7 @@ for (const [nome, disp] of [
   await pag.waitForTimeout(500);
   const stato = () => pag.evaluate(() => {
     const s = window.__dl.scene.getScene('Stanze');
-    return { x: Math.round(s.x), y: Math.round(s.y), ruota: s.ruota, pausa: s.pausa, avviso: !document.querySelector('.stanze-ruota').hidden, pannello: !document.querySelector('.stanze-pausa').hidden };
+    return { x: Math.round(s.x), y: Math.round(s.y), ruota: s.ruota, pausa: s.pausa, avviso: !document.querySelector('.stanze-ruota').hidden, pannello: !document.querySelector('.stanze-pausa-veglia').hidden };
   });
   let nota = '';
   if (nome.endsWith('verticale')) {
@@ -1071,7 +1234,7 @@ for (const [nome, disp] of [
     const inPausa = await stato();
     if (!inPausa.pausa || !inPausa.pannello) errori.push('la pausa non si apre');
     await pag.screenshot({ path: `prove/${nome}-pausa.png` });
-    await pag.click('.stanze-pausa .stanze-tasto').catch(() => errori.push('«Riprendi» non toccabile'));
+    await pag.click('.stanze-pausa-veglia .stanze-tasto').catch(() => errori.push('«Riprendi» non toccabile'));
     await pag.waitForTimeout(150);
     const ripresa = await stato();
     if (ripresa.pausa || ripresa.pannello) errori.push('«Riprendi» non chiude la pausa');
@@ -1812,7 +1975,7 @@ for (const [nome, disp] of [
   if (!brucia) errori.push('il Ricaduto a terra non brucia i vicini (Brace nel petto)');
   // le Vetrate nella Cappella
   await L('vetrate', 2);
-  await pag.goto(url);
+  await pag.goto(`${url}?menu`);
   await pag.waitForSelector('.menu-cappella', { timeout: 15000 }).catch(() => errori.push('il menu non compare'));
   await pag.click('.menu-cappella').catch(() => errori.push('il pulsante della Cappella non si tocca'));
   await pag.waitForTimeout(300);
@@ -1883,7 +2046,7 @@ for (const [nome, disp] of [
 }
 
 // Salvataggio della Veglia in corso (19/11): il bot salva entrando in una stanza, si ricarica da lì e la Veglia finisce
-// identica; poi a mano: entrando in una stanza la Veglia si salva, il menu mostra «Continua la Veglia» e riporta lì
+// identica; poi a mano: entrando in una stanza la Veglia si salva, il titolo mostra «Continua» e riporta lì
 {
   const errori = [];
   const gioca = async (indirizzo, foto) => {
@@ -1920,10 +2083,10 @@ for (const [nome, disp] of [
   const prima = await pag.evaluate(() => { const s = window.__dl.scene.getScene('Stanze'), m = s.mappa, i = m.stanze[m.ingresso].vicine.find((v) => v >= 0); s.lab.vaiAllaStanza(i); s.salute = 37; return { i, salvata: !!localStorage.getItem('dl-veglia'), seme: s.seme }; });
   if (!prima.salvata) errori.push('entrando in una stanza la Veglia non si salva');
   await pag.goto(url);
-  const continua = await pag.waitForSelector('.menu-continua', { timeout: 15000 }).then(() => true, () => false);
-  if (!continua) errori.push('il menu non mostra «Continua la Veglia»');
+  const continua = await pag.waitForFunction(() => document.querySelector('.titolo-pulsanti .primario')?.textContent === '' && document.querySelector('.titolo-pulsanti .primario canvas')?.getAttribute('aria-label') === 'Continua', null, { timeout: 15000 }).then(() => true, () => false);
+  if (!continua) errori.push('il titolo non mostra «Continua»');
   else {
-    await pag.click('.menu-continua');
+    await pag.click('.titolo-pulsanti .primario');
     await pag.waitForFunction(() => window.__dl?.scene?.isActive('Stanze'), null, { timeout: 15000 });
     await pag.waitForTimeout(300);
     const dopo = await pag.evaluate(() => { const s = window.__dl.scene.getScene('Stanze'); return { i: s.percorso.corrente, seme: s.seme, salute: Math.round(s.salute) }; });
@@ -1937,7 +2100,7 @@ for (const [nome, disp] of [
   await ctx.close();
   if (errori.length) falliti++;
   const r = intera.sim;
-  console.log(`${errori.length ? '✗' : '✓'} Veglia salvata: il bot (seme 7) ripreso dalla quinta stanza finisce identico${r ? ` (${r.completata ? 'Boss' : `caduto nella stanza ${r.stanza}`})` : ''}; il menu la riprende; cadendo si cancella${errori.length ? '\n   errori: ' + errori.join(' | ') : ''}`);
+  console.log(`${errori.length ? '✗' : '✓'} Veglia salvata: il bot (seme 7) ripreso dalla quinta stanza finisce identico${r ? ` (${r.completata ? 'Boss' : `caduto nella stanza ${r.stanza}`})` : ''}; il titolo la riprende; cadendo si cancella${errori.length ? '\n   errori: ' + errori.join(' | ') : ''}`);
 }
 
 await browser.close();

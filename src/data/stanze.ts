@@ -28,7 +28,7 @@ export const STANZA = {
   piastrella: 64, // lato di una lastra del pavimento
   mattone: { l: 32, a: 16 }, // mattoni della facciata
   seme: 1031, // disegno del pavimento e tremolio della fiamma (caso separato dalla logica)
-  pausa: { lato: 14, ingrandimento: 2 }, // pulsante della pausa provvisorio: 14 pixel disegnati, ingranditi 2 volte (da rivedere)
+  pausa: { lato: 20, ingrandimento: 2 }, // pulsante della pausa: 20 pixel disegnati, ingranditi 2 volte (4/12, prima 14; da rivedere)
   colori: {
     fondo: '#0d0b09', // fuori dalla stanza
     pavimento: '#2a2119',

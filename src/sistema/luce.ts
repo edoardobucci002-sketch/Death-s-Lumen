@@ -20,12 +20,13 @@ export const CHIAVI_ALONE_LUME = ['alone-lume-0', 'alone-lume-1', 'alone-lume-2'
 const CHIAVI_FORI = ['foro-lume-0', 'foro-lume-1', 'foro-lume-2'];
 
 /** Il buio copre tutto lo schermo anche quando la luce non è al centro: margine in più. */
-export function creaBuio(scena: Phaser.Scene, larghezza: number, altezza: number, raggioBase: number = LUCE.raggio): { w: number; h: number } {
+// lato: il lato corto del campo visibile (di solito il più corto tra larghezza e altezza; il titolo fa un buio più grande dello schermo)
+export function creaBuio(scena: Phaser.Scene, larghezza: number, altezza: number, raggioBase: number = LUCE.raggio, lato: number = Math.min(larghezza, altezza)): { w: number; h: number } {
   const w = larghezza + 2 * (LUCE.altezza + 8);
   const h = altezza + 2 * (LUCE.altezza + 8);
   const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(LUCE.colore.slice(i, i + 2), 16));
   // sul telefono un raggio fisso è largo quasi come lo schermo e il buio non si vedrebbe
-  const raggioVero = raggioBase * Math.min(1, (LUCE.quotaSchermo * Math.min(larghezza, altezza)) / LUCE.raggio);
+  const raggioVero = raggioBase * Math.min(1, (LUCE.quotaSchermo * lato) / LUCE.raggio);
   CHIAVI_BUIO.forEach((chiave, n) => {
     if (scena.textures.exists(chiave)) scena.textures.remove(chiave);
     const tela = scena.textures.createCanvas(chiave, w, h)!;

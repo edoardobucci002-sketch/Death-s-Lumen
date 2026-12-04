@@ -4,7 +4,8 @@
  * È tutto HTML sopra il gioco; frecce o tasti ← → per cambiare, Invio o «Inizia la veglia» per partire.
  * Meta progressione: i personaggi bloccati mostrano come si sbloccano (un'impresa o la Cera);
  * il pulsante della Cappella apre i ceri votivi e il codice di salvataggio (sistema/cappella.ts).
- * Sul link di prova il pulsante «Stanze (prova)» apre il gioco a stanze (scena Stanze, pivot del 12/11).
+ * Dal 4/12 è il menu del survivor congelato: la prima schermata del gioco è il titolo (scena Titolo), e qui si arriva solo
+ * dal Laboratorio (o con ?menu nelle prove); «Torna al titolo» riporta al gioco a stanze.
  */
 import Phaser from 'phaser';
 import { VOTI } from '../data/voti';
@@ -20,8 +21,6 @@ import { tempo } from '../sistema/hud';
 import { Cappella } from '../sistema/cappella';
 import { carica, salva, type Salvataggio } from '../sistema/salvataggio';
 import { SBLOCCHI } from '../data/meta';
-import { STANZE_DISPONIBILI, type Stanze } from './Stanze';
-import { caricaVeglia } from '../sistema/veglia-salvata';
 
 const BARRE = ['Vitalità', 'Danno', 'Velocità', 'Raggio', 'Controllo'];
 
@@ -46,8 +45,7 @@ export class Menu extends Phaser.Scene {
         ${FIRMA ? `<span class="firma">${FIRMA}</span>` : ''}
         <h1>Death's Lumen</h1>
         <p>Sopravvivi alla veglia, fino all'alba.</p>
-        ${STANZE_DISPONIBILI && caricaVeglia() ? '<button type="button" class="menu-continua">Continua la Veglia</button>' : ''}
-        ${STANZE_DISPONIBILI ? '<button type="button" class="menu-stanze">Stanze (prova)</button>' : ''}
+        <button type="button" class="menu-stanze">Torna al titolo</button>
       </header>
       <nav class="menu-nomi">${PERSONAGGI.map((p, n) => `<button type="button" data-n="${n}" style="--colore:${p.colore}">${p.nome}</button>`).join('')}</nav>
       <div class="menu-scorri">
@@ -65,8 +63,7 @@ export class Menu extends Phaser.Scene {
       if (b.dataset.n) this.mostra(Number(b.dataset.n));
       else if (b.dataset.passo) this.mostra((this.scelto + Number(b.dataset.passo) + PERSONAGGI.length) % PERSONAGGI.length);
       else if (b.classList.contains('menu-inizia')) this.inizia();
-      else if (b.classList.contains('menu-stanze')) this.scene.start('Stanze');
-      else if (b.classList.contains('menu-continua')) this.continua();
+      else if (b.classList.contains('menu-stanze')) this.scene.start('Titolo');
       else if (b.classList.contains('menu-cappella')) this.apriCappella();
       else if ('sblocca' in b.dataset) this.sblocca();
     });
@@ -198,14 +195,6 @@ export class Menu extends Phaser.Scene {
     this.radice.hidden = false;
     this.salvataggio = carica();
     this.mostra(this.scelto);
-  }
-
-  /** «Continua la Veglia»: il gioco a stanze riparte dall'ingresso della stanza in cui si era (salvataggio del 19/11). */
-  private continua(): void {
-    const v = caricaVeglia();
-    if (!v) return;
-    (this.scene.get('Stanze') as Stanze).daRiprendere = v;
-    this.scene.start('Stanze');
   }
 
   private inizia(): void {

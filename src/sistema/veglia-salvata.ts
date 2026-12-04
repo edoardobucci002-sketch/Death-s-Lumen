@@ -1,6 +1,6 @@
 /**
  * La Veglia in corso del gioco a stanze, salvata sul dispositivo (decisioni di Edoardo del 19/11): si salva entrando in
- * ogni stanza, come un punto di controllo; si riprende dal menu con «Continua la Veglia», all'ingresso di quella stanza.
+ * ogni stanza, come un punto di controllo; si riprende dal titolo con «Continua», all'ingresso di quella stanza.
  * Uscire dalla pausa con «Menu» non la perde; cadere o battere Seth la cancella. La fotografia la fa la scena Stanze.
  */
 import type { Foto } from './fotografia';

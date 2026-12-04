@@ -14,9 +14,12 @@
  * Boss le porte si chiudono alle spalle e arriva Seth (src/sistema/seth.ts); battuto lui, «Mondo 1 completato». Tesoro e
  * Sosta (18/11): al centro un oggetto da toccare, il forziere (3 carte rare) e la fonte (fiaschetta piena).
  * Il gioco a stanze è in orizzontale: sul telefono in verticale si ferma e chiede di ruotarlo.
- * Pausa con il pulsante provvisorio in alto a destra (piccolo, area di tocco di 44 punti), P o Esc, Indietro e quando l'app va in secondo piano (pausa provvisoria:
- * Riprendi, Menu e l'effetto CRT). La logica avanza a passo fisso (60 al secondo), il disegno arrotonda tutto al pixel.
- * Nell'indirizzo, per le prove: ?stanze (salta il menu; solo sul link di prova, in sviluppo e nelle prove automatiche).
+ * Pausa con il pulsante in alto a destra (area di tocco di 44 punti), P o Esc, Indietro e quando l'app va in secondo piano:
+ * Riprendi, la mappa, Impostazioni, Come si gioca e Torna al titolo (con conferma). Dal 4/12 si arriva dal titolo
+ * (src/scene/Titolo.ts) con una dissolvenza a retino, la prima Veglia ha i suggerimenti (src/sistema/tutorial.ts) e le
+ * schermate di fine dicono stanze, tempo e nemici, con Riprova e Titolo.
+ * La logica avanza a passo fisso (60 al secondo), il disegno arrotonda tutto al pixel.
+ * Nell'indirizzo, per le prove: ?stanze (salta il titolo), ?tutorial=1 (i suggerimenti anche nelle prove automatiche).
  */
 import Phaser from 'phaser';
 import { voce } from '../sistema/asset';
@@ -61,7 +64,11 @@ import { Effetti, PROFONDITA } from '../sistema/effetti';
 import { AttaccoATasto } from '../sistema/attacco';
 import { COLPI } from '../data/armi';
 import { audioAttivo, impostaAudio, suona } from '../sistema/audio';
-import { crtAcceso, impostaCrt } from '../sistema/crt';
+import { Impostazioni } from '../sistema/impostazioni';
+import { ComeSiGioca } from '../sistema/come-si-gioca';
+import { Tutorial, type LetturaTutorial } from '../sistema/tutorial';
+import { TITOLO } from '../data/titolo';
+import { adattaScritte, avvisoRuota, chiudiConferma, conferma, dissolvenza, pannello, scrittaPixel as scrittaUi, tastoScritta as tastoUi } from '../sistema/ui-stanze';
 import { CHIAVI_ALONE, CHIAVI_BUIO, creaBuio } from '../sistema/luce';
 import { Ombre } from '../sistema/ombre';
 import { MISURA, areaCamminabile, creaStanza, eDoppia, misuraStanza } from '../sistema/stanza';
@@ -138,6 +145,14 @@ export class Stanze extends Phaser.Scene {
   private mappaPausa!: HTMLCanvasElement; // la mappa intera nella pausa
   private pannelloPausa!: HTMLElement;
   private avvisoRuota!: HTMLElement;
+  private impostazioni!: Impostazioni; // dalla pausa (4/12)
+  private come!: ComeSiGioca;
+  tutorial!: Tutorial; // i suggerimenti della prima Veglia (4/12)
+  private readonly lettura: LetturaTutorial = { x: 0, y: 0, telefono: false, fermo: false, colpi: 0, nemici: 0, avviso: false, schivate: 0, abilitaPronta: false, abilitaUsata: 0, porteAperte: false, carteAperte: false, sorsi: 0 };
+  private colpiTirati = 0; // colpi della Lanterna in questa Veglia, anche a vuoto (per i suggerimenti)
+  private sorsiBevuti = 0;
+  private readonly telefono = matchMedia('(pointer: coarse)').matches; // i suggerimenti parlano di tocchi o di tasti
+  private uscendo = false; // si sta tornando al titolo (dissolvenza in corso)
   lineaJoystick!: HTMLElement; // la linea invisibile al centro: il LAB la può mostrare
   attacco!: AttaccoATasto;
   private effetti!: Effetti;
@@ -204,7 +219,7 @@ export class Stanze extends Phaser.Scene {
   mappa!: Mappa;
   /** LAB: la prossima Veglia (Ricomincia) usa questo seme, per avere un'altra mappa. */
   semeDopo: number | null = null;
-  /** La Veglia salvata da riprendere al prossimo avvio della scena (la mette il menu con «Continua la Veglia»). */
+  /** La Veglia salvata da riprendere al prossimo avvio della scena (la mette il titolo con «Continua»). */
   daRiprendere: VegliaSalvata | null = null;
   /** L'ultima fotografia fatta entrando in una stanza (per il LAB e le prove). */
   ultimaFoto: VegliaSalvata | null = null;
@@ -235,7 +250,7 @@ export class Stanze extends Phaser.Scene {
     // ?seme=N: un'altra partita (ondate, carte); ?bot: gioca il bot, veloce e senza disegno (npm run sim-stanze);
     // ?esplora=1: il bot sceglie carte e porte a caso. Dal LAB il bot gioca invece alla velocità normale
     const parametri = new URLSearchParams(location.search);
-    // ?riprendi=1 (per le prove): riprende la Veglia salvata come «Continua la Veglia» del menu
+    // ?riprendi=1 (per le prove): riprende la Veglia salvata come «Continua» del titolo
     if (parametri.get('riprendi') === '1' && !this.daRiprendere) this.daRiprendere = caricaVeglia();
     const riprendi = this.daRiprendere;
     this.daRiprendere = null;
@@ -278,6 +293,8 @@ export class Stanze extends Phaser.Scene {
     this.passaggio = 0;
     this.portaScelta = -1;
     this.finita = false;
+    this.colpiTirati = this.sorsiBevuti = 0;
+    this.uscendo = false;
     // si comincia al centro dell'ingresso della mappa: vuoto, sicuro, con le porte già aperte (Edoardo, 17/11)
     misuraStanza(eDoppia('ingresso'));
     this.x = Math.round(MISURA.larghezza / 2);
@@ -362,6 +379,8 @@ export class Stanze extends Phaser.Scene {
       arte: { base: ARTE_JOYSTICK.movimentoBase, pomello: ARTE_JOYSTICK.movimentoPomello },
     });
     this.creaInterfaccia(interfaccia);
+    // i suggerimenti: non per il bot né per le prove automatiche (tranne con ?tutorial=1)
+    this.tutorial = new Tutorial(this.radice, !!this.bot || (navigator.webdriver === true && parametri.get('tutorial') !== '1'));
     this.rivelazione = new Rivelazione(interfaccia, () => {
       if (!this.fermo()) this.anims.resumeAll();
     });
@@ -402,8 +421,10 @@ export class Stanze extends Phaser.Scene {
     this.game.events.on('sfondo', this.apriPausa, this);
     window.addEventListener('keydown', this.tasto);
     window.addEventListener('resize', this.ridisponi); // anche quando il LAB cambia una misura senza cambiare lo schermo
+    if (!this.botVeloce) dissolvenza(this.radice, 'entra', TITOLO.dissolvenza); // dal titolo o da Riprova: a retino dal nero
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.ridimensiona, this);
+      this.tutorial.distruggi();
       esciDallaPartita();
       this.game.events.off('sfondo', this.apriPausa, this);
       window.removeEventListener('keydown', this.tasto);
@@ -434,6 +455,7 @@ export class Stanze extends Phaser.Scene {
     }
     // il passaggio a retino tra due stanze: a metà si cambia stanza
     if (this.passaggio > 0 && !this.pausa && !this.pausaLab && !this.ruota) this.avanzaPassaggio(delta / 1000);
+    if (this.tutorial.attivo && !this.pausa && !this.pausaLab && !this.ruota && !this.morto) this.tutorial.aggiorna(this.leggiTutorial(), delta / 1000);
     if (this.fermo()) {
       this.accumulo = 0;
       this.disegna(0);
@@ -471,6 +493,7 @@ export class Stanze extends Phaser.Scene {
 
   /** Il colpo della Lanterna è partito: ferisce i nemici dentro l'arco (in Grazia fa più male). */
   private colpisci(angolo: number): void {
+    this.colpiTirati++;
     const presi = this.nemici.colpisci(this.x, this.y, angolo, this.attacco.raggio, this.attacco.ampiezza, this.dannoLanterna);
     this.rompibili.rompibili.colpitoArco(this.x, this.y, angolo, this.attacco.raggio, this.attacco.ampiezza);
     // la candela della porta delle candele: la Lanterna la accende se il colpo la prende (18/11)
@@ -600,11 +623,43 @@ export class Stanze extends Phaser.Scene {
     return this.pausa || this.pausaLab || this.ruota || this.morto || this.doni?.aperta || this.passaggio > 0 || this.finita || !!this.rivelazione?.attiva;
   }
 
-  /** Tasto Indietro: apre la pausa e basta (dentro la pausa non fa niente: si riprende solo dal pulsante); dalla fine torna al menu. */
+  /**
+   * Tasto Indietro: apre la pausa e basta; dentro la pausa chiude solo la conferma, le impostazioni o «Come si gioca»
+   * (si riprende solo dal pulsante); dalla fine torna al titolo.
+   */
   indietro(): boolean {
-    if (!this.pannelloFine.hidden) this.scene.start('Menu');
+    if (!this.pannelloFine.hidden) this.alTitolo();
     else if (!this.pausa) this.apriPausa();
+    else if (!chiudiConferma(this.radice)) {
+      if (this.impostazioni.eAperta) this.impostazioni.indietro();
+      else if (this.come.eAperta) this.come.chiudi();
+    }
     return true;
+  }
+
+  /** Torna al titolo con la dissolvenza a retino (la Veglia resta salvata all'ingresso della stanza). */
+  alTitolo(): void {
+    if (this.uscendo) return;
+    this.uscendo = true;
+    dissolvenza(this.radice, 'esce', TITOLO.dissolvenza, () => this.scene.start('Titolo'));
+  }
+
+  /** Lo stato che serve ai suggerimenti, nello stesso oggetto di sempre. */
+  private leggiTutorial(): LetturaTutorial {
+    const l = this.lettura;
+    l.x = this.x;
+    l.y = this.y;
+    l.telefono = this.telefono;
+    l.fermo = this.fermo();
+    l.colpi = this.colpiTirati;
+    l.nemici = this.nemici.vivi();
+    l.avviso = this.nemici.qualcunoInAvviso();
+    l.schivate = this.schivatePerfette + this.nemici.schivate;
+    l.abilitaPronta = this.abilita.pronta();
+    l.porteAperte = this.porte.aperte;
+    l.carteAperte = !!this.doni?.aperta;
+    l.sorsi = this.sorsiBevuti;
+    return l;
   }
 
   apriPausa(): void {
@@ -622,6 +677,7 @@ export class Stanze extends Phaser.Scene {
   }
 
   riprendi(): void {
+    if (this.impostazioni.eAperta || this.come.eAperta) return; // prima si chiudono loro
     this.pausa = false;
     this.doni.sospesa = false;
     this.pannelloPausa.hidden = true;
@@ -724,7 +780,10 @@ export class Stanze extends Phaser.Scene {
     }
     // la fiaschetta automatica: sotto la soglia si beve da sola, e il sorso cura una parte della salute massima in un secondo
     const sorso = this.fiaschetta.aggiorna(dt, this.salute, this.saluteMassima, !this.morto);
-    if (sorso > 0 && !this.morto) this.salute = Math.min(this.saluteMassima, this.salute + sorso * this.saluteMassima);
+    if (sorso > 0 && !this.morto) {
+      this.salute = Math.min(this.saluteMassima, this.salute + sorso * this.saluteMassima);
+      this.sorsiBevuti++;
+    }
     // la Falce al potenziale ruba salute solo a salute piena: diventa salute in più (sotto il massimo il furto si perde)
     if (this.arsenale.rubato > 0) {
       if (!this.morto && this.salute >= this.saluteMassima) this.extra = Math.min(POTENZIALI.falce.tetto * this.saluteMassima, this.extra + this.arsenale.rubato);
@@ -1267,7 +1326,7 @@ export class Stanze extends Phaser.Scene {
     this.comandi.lascia();
     this.attacco.lascia();
     this.tastoPausa.hidden = true;
-    const p = this.percorso, righe: string[] = [`${this.nemici.uccisi} nemici battuti`, `${this.schivatePerfette} schivate perfette`, `Lanterna ${p.livelloLanterna}`];
+    const p = this.percorso, righe: string[] = [this.rigaStanze(), `Tempo ${this.tempoVeglia()}`, `${this.nemici.uccisi} nemici battuti`, `${this.schivatePerfette} schivate perfette`, `Lanterna ${p.livelloLanterna}`];
     const cera = this.rompibili.portaCera(!this.immortale && !this.bot);
     if (cera > 0) righe.push(`Cera +${cera}`);
     for (const e of this.arsenale.possedute) righe.push(`${e.arma.nome} ${e.livello}`);
@@ -1275,8 +1334,7 @@ export class Stanze extends Phaser.Scene {
     this.pannelloFine.replaceChildren(
       this.scrittaPixel('Mondo 1 completato', 'stanze-titolo'),
       ...righe.map((t) => this.scrittaPixel(t, 'stanze-etichetta')),
-      this.tastoScritta('Ricomincia', () => this.scene.restart()),
-      this.tastoScritta('Menu', () => this.scene.start('Menu')),
+      this.rigaFine('Nuova Veglia'),
     );
     this.pannelloFine.hidden = false;
     suona('alba');
@@ -1367,13 +1425,34 @@ export class Stanze extends Phaser.Scene {
     const cera = this.rompibili.portaCera(!this.immortale && !this.bot);
     this.pannelloFine.replaceChildren(
       this.scrittaPixel('Sei caduto', 'stanze-titolo'),
+      this.scrittaPixel(this.rigaStanze(), 'stanze-etichetta'),
+      this.scrittaPixel(`Tempo ${this.tempoVeglia()}`, 'stanze-etichetta'),
       conto,
       ...(cera > 0 ? [this.scrittaPixel(`Cera +${cera}`, 'stanze-etichetta')] : []),
-      this.tastoScritta('Ricomincia', () => this.scene.restart()),
-      this.tastoScritta('Menu', () => this.scene.start('Menu')),
+      this.rigaFine('Riprova'),
     );
     this.pannelloFine.hidden = false;
     this.disponi();
+  }
+
+  /** «Riprova» (o «Nuova Veglia») e «Titolo», in fila, in fondo alle schermate di fine. */
+  private rigaFine(ancora: string): HTMLElement {
+    const riga = document.createElement('div');
+    riga.className = 'stanze-riga';
+    riga.append(this.tastoScritta(ancora, () => this.scene.restart()), this.tastoScritta('Titolo', () => this.alTitolo()));
+    return riga;
+  }
+
+  /** «3 stanze attraversate»: le stanze in cui si è entrati dopo l'ingresso. */
+  private rigaStanze(): string {
+    const n = this.percorso.stanza;
+    return `${n} ${n === 1 ? 'stanza attraversata' : 'stanze attraversate'}`;
+  }
+
+  /** Il tempo della Veglia, in minuti e secondi (senza le pause). */
+  private tempoVeglia(): string {
+    const s = Math.floor(this.orologio);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
   /** Il Bagliore allarga la luce del personaggio (BAGLIORE.luce); finito, torna com'era. */
@@ -1411,39 +1490,33 @@ export class Stanze extends Phaser.Scene {
     this.tastoPausa.setAttribute('aria-label', 'Pausa');
     this.tastoPausa.append(this.iconaPausa());
     this.tastoPausa.addEventListener('click', () => this.apriPausa());
-    this.pannelloPausa = document.createElement('div');
-    this.pannelloPausa.className = 'stanze-pausa';
-    this.pannelloPausa.hidden = true;
-    this.pannelloPausa.style.backgroundImage = `url(${retino(12)})`;
+    this.pannelloPausa = pannello('stanze-pausa-veglia');
     const riprendi = this.tastoScritta('Riprendi', () => this.riprendi());
-    const menu = this.tastoScritta('Menu', () => this.scene.start('Menu'));
+    riprendi.classList.add('primario');
     this.mappaPausa = document.createElement('canvas');
     this.mappaPausa.className = 'stanze-mappa-pausa';
-    // effetto CRT (src/sistema/crt.ts): accanto a Menu; la scritta dice se è acceso
-    const crt = this.tastoScritta(crtAcceso() ? 'CRT acceso' : 'CRT spento', () => {
-      impostaCrt(!crtAcceso());
-      crt.replaceChildren(this.scrittaPixel(crtAcceso() ? 'CRT acceso' : 'CRT spento', ''));
-      crt.setAttribute('aria-pressed', String(crtAcceso()));
+    // impostazioni e «Come si gioca» prendono il posto della pausa e ci tornano; «Torna al titolo» chiede conferma
+    const torna = (): void => {
+      this.pannelloPausa.hidden = !this.pausa;
       this.disponi();
-    });
-    crt.setAttribute('aria-pressed', String(crtAcceso()));
+    };
     const riga = document.createElement('div');
     riga.className = 'stanze-riga';
-    riga.append(menu, crt);
+    riga.append(
+      tastoUi('Impostazioni', () => { this.pannelloPausa.hidden = true; this.impostazioni.apri(); }, 'piccolo'),
+      tastoUi('Come si gioca', () => { this.pannelloPausa.hidden = true; this.come.apri(); }, 'piccolo'),
+      tastoUi('Torna al titolo', () => conferma(this.pannelloPausa, 'Tornare al titolo? La Veglia resta salvata all\'ingresso di questa stanza.', 'Titolo', () => this.alTitolo()), 'piccolo'),
+    );
     this.pannelloPausa.append(this.scrittaPixel('Pausa', 'stanze-titolo'), this.mappaPausa, riprendi, riga);
+    this.impostazioni = new Impostazioni(this.radice, false, torna);
+    this.come = new ComeSiGioca(this.radice, torna);
     this.minimappa = document.createElement('canvas');
     this.minimappa.className = 'stanze-minimappa';
-    this.avvisoRuota = document.createElement('div');
-    this.avvisoRuota.className = 'stanze-ruota';
-    this.avvisoRuota.hidden = true;
-    this.avvisoRuota.append(this.scrittaPixel('Ruota il telefono', 'stanze-titolo'));
+    this.avvisoRuota = avvisoRuota();
     this.velaPassaggio = document.createElement('div');
     this.velaPassaggio.className = 'stanze-passaggio';
     this.velaPassaggio.hidden = true;
-    this.pannelloFine = document.createElement('div');
-    this.pannelloFine.className = 'stanze-pausa stanze-fine';
-    this.pannelloFine.hidden = true;
-    this.pannelloFine.style.backgroundImage = `url(${retino(12)})`;
+    this.pannelloFine = pannello('stanze-fine');
     this.lineaJoystick = document.createElement('div');
     this.lineaJoystick.className = 'stanze-linea';
     this.lineaJoystick.hidden = true;
@@ -1473,38 +1546,33 @@ export class Stanze extends Phaser.Scene {
     this.disponi();
   }
 
-  /** Il pulsante della pausa provvisorio, disegnato dal codice: un quadratino scuro con due barre (segnaposto). */
+  /** Il pulsante della pausa, disegnato dal codice: un quadrato scuro con il bordo del personaggio e due barre (segnaposto). */
   private iconaPausa(): HTMLCanvasElement {
     const l = STANZA.pausa.lato, c = document.createElement('canvas');
     c.width = c.height = l;
     c.className = 'stanze-scritta';
     const g = c.getContext('2d')!;
     const r = (x: number, y: number, w: number, h: number, colore: string): void => { g.fillStyle = colore; g.fillRect(x, y, w, h); };
+    // contorno nero, bordo nel colore del personaggio, fondo scuro e due barre chiare con l'ombra (4/12: più leggibile)
     r(0, 0, l, l, '#000000');
-    r(1, 1, l - 2, l - 2, '#2a2119');
-    r(1, 1, l - 2, 1, '#4a3c31');
-    const barra = Math.max(2, Math.round(l / 6)), alta = l - 6;
-    r(Math.round(l / 2) - barra - 1, 3, barra, alta, '#efe3c8');
-    r(Math.round(l / 2) + 1, 3, barra, alta, '#efe3c8');
+    r(1, 1, l - 2, l - 2, this.pg.colore);
+    r(2, 2, l - 4, l - 4, '#2a2119');
+    r(2, 2, l - 4, 1, '#4a3c31');
+    const barra = Math.max(2, Math.round(l / 6)), alta = l - 10;
+    for (const [dx, col] of [[1, '#000000'], [0, '#efe3c8']] as const) {
+      r(Math.round(l / 2) - barra - 1 + dx, 5 + dx, barra, alta, col);
+      r(Math.round(l / 2) + 1 + dx, 5 + dx, barra, alta, col);
+    }
     return c;
   }
 
   private tastoScritta(testo: string, azione: () => void): HTMLButtonElement {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'stanze-tasto';
-    b.append(this.scrittaPixel(testo, ''));
-    b.addEventListener('click', azione);
-    return b;
+    return tastoUi(testo, azione);
   }
 
   /** Una scritta in Tiny5 a pixel interi: un pixel della lettera = 3 pixel di gioco (come nei pulsanti). */
   private scrittaPixel(testo: string, classe: string): HTMLCanvasElement {
-    const c = tela(testo, '#efe3c8', '#000000');
-    c.className = `stanze-scritta ${classe}`.trim();
-    c.dataset.l = String(c.width);
-    c.dataset.a = String(c.height);
-    return c;
+    return scrittaUi(testo, classe);
   }
 
   /** Misure e posizioni dell'interfaccia: dipendono dallo schermo. */
@@ -1543,10 +1611,10 @@ export class Stanze extends Phaser.Scene {
       const zp = Math.max(1, Math.min(MINIMAPPA.ingrandimentoPausa, Math.floor((m.W * 0.8) / w), Math.floor((m.H * 0.45) / h)));
       misura(this.mappaPausa, w, h, zp, m);
     }
-    for (const c of this.radice.querySelectorAll<HTMLCanvasElement>('.stanze-scritta')) {
-      const k = c.classList.contains('stanze-titolo') ? 4 : c.classList.contains('stanze-etichetta') ? 2 : 3;
-      misura(c, Number(c.dataset.l), Number(c.dataset.a), k, m);
-    }
+    adattaScritte(this.radice, m);
+    this.impostazioni?.disponi();
+    this.come?.disponi();
+    this.tutorial?.disponi();
   }
 
   private ridisponi = (): void => this.disponi();
@@ -1561,7 +1629,10 @@ export class Stanze extends Phaser.Scene {
   private tasto = (e: KeyboardEvent): void => {
     if (this.morto && e.code !== 'KeyM') return;
     if (e.code === 'KeyP' || e.code === 'Escape') {
-      if (this.pausa) this.riprendi();
+      if (this.radice.querySelector('.ui-conferma')) return; // la conferma si chiude da sola con Esc
+      if (this.impostazioni.eAperta) this.impostazioni.chiudi();
+      else if (this.come.eAperta) this.come.chiudi();
+      else if (this.pausa) this.riprendi();
       else this.apriPausa();
     } else if (e.code === 'KeyJ') {
       if (!this.fermo()) this.attacco.automatico();

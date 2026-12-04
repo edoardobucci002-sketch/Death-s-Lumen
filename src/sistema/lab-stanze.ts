@@ -480,7 +480,7 @@ export class LabStanze {
     return v ? `Salvata entrando nella stanza ${v.verso} della mappa · combattute ${v.stanza} · seme ${v.seme} · ${v.echi.length} Echi` : 'Nessuna Veglia salvata';
   }
 
-  /** Riparte dalla Veglia salvata, come «Continua la Veglia» del menu (false se non c'è). */
+  /** Riparte dalla Veglia salvata, come «Continua» del titolo (false se non c'è). */
   riprendiVeglia(): boolean {
     const v = caricaVeglia();
     if (!v) return false;

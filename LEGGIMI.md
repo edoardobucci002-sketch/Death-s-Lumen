@@ -61,7 +61,7 @@ DEATH'S LUMEN/
                                    survivor/ (GDD e bilanciamento del survivor, congelati)
     src/
       main.ts                      avvio di Phaser in pixel perfect e collegamento al telefono
-      scene/                       le scene di Phaser: Avvio, Menu (schede), Gioco (il survivor), Stanze (il gioco a stanze, solo sul link di prova)
+      scene/                       le scene di Phaser: Avvio, Titolo (la prima schermata), Stanze (il gioco a stanze), Menu e Gioco (il survivor congelato, dal LAB)
       sistema/                     pixel perfect, mobile, HUD, scheda dei doni, Cappella, Laboratorio, bot…
       data/                        TUTTI i numeri di bilanciamento (personaggi, armi, nemici, meta…)
       caratteri/tiny5/             il carattere a pixel delle scritte
@@ -88,5 +88,5 @@ La CLI di Aseprite su Mac è in `/Applications/Aseprite.app/Contents/MacOS/asepr
 ## Telefono
 
 - **Web:** ogni push su `main` o su `prova` ripubblica i due link (un paio di minuti); i push su `main` che toccano solo `docs/` non ripubblicano nulla e non ricompilano l'APK. Aprili in Safari o Chrome e aggiungili alla schermata Home.
-- **APK Android:** GitHub → Actions → «APK Android» → scarica l'artefatto. L'APK di prova «DL prova» (con il Laboratorio, si installa accanto all'app normale) si compila a ogni push su `prova` e si scarica da https://github.com/edoardobucci002-sketch/Death-s-Lumen/releases/download/apk-prova/dl-prova.apk. Le versioni di prova mostrano la firma (commit e ora della build) nell'angolo del menu e in cima al LAB; il link `prova/` in Home si chiama «DL link» e si aggiorna da solo fuori dalla partita. Per misurare un telefono: LAB → Schermo → Prova prestazioni, un minuto senza toccare niente e un testo da copiare.
+- **APK Android:** GitHub → Actions → «APK Android» → scarica l'artefatto. L'APK di prova «DL prova» (con il Laboratorio, si installa accanto all'app normale) si compila a ogni push su `prova` e si scarica da https://github.com/edoardobucci002-sketch/Death-s-Lumen/releases/download/apk-prova/dl-prova.apk. Le versioni di prova mostrano la firma (commit e ora della build) nell'angolo del titolo e in cima al LAB; il link `prova/` in Home si chiama «DL link» e si aggiorna da solo fuori dalla partita. Per misurare un telefono: LAB → Schermo → Prova prestazioni, un minuto senza toccare niente e un testo da copiare.
 - **iPhone:** `npm run ios`, poi in Xcode scegli il tuo Team in *Signing & Capabilities* e premi ▶︎ con l'iPhone collegato (iOS per ora rimandato: manca Xcode sul Mac).

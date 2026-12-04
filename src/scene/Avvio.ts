@@ -1,7 +1,7 @@
 /*
  * Avvio: carica l'elenco degli asset e tutti gli sprite esportati da Aseprite (più gli elementi dell'HUD),
- * poi crea le animazioni dai tag (idle, walk, attack, special, hurt, death), prepara l'arte dell'HUD e apre il menu
- * (o direttamente la partita, se l'indirizzo sceglie già il personaggio con ?pg=, o il gioco a stanze con ?stanze).
+ * poi crea le animazioni dai tag (idle, walk, attack, special, hurt, death), prepara l'arte dell'HUD e apre il titolo
+ * (dal 4/12; o direttamente il gioco a stanze con ?stanze, il survivor con ?pg=, il menu dei personaggi del survivor con ?menu).
  */
 import Phaser from 'phaser';
 import { preparaArte } from '../sistema/arte';
@@ -61,8 +61,9 @@ export class Avvio extends Phaser.Scene {
     creaIconeOggetti();
     creaIconeUnioni();
     // le scritte a pixel si disegnano su tela: prima serve il carattere caricato
-    // ?pg= salta il menu e apre la notte; ?stanze apre il gioco a stanze (solo dove è disponibile)
+    // ?stanze apre il gioco a stanze; ?pg= la notte del survivor; ?menu il menu dei personaggi del survivor (per le prove)
     const parametri = new URLSearchParams(location.search);
-    void caricaScritte().then(() => this.scene.start(parametri.has('stanze') && STANZE_DISPONIBILI ? 'Stanze' : parametri.has('pg') ? 'Gioco' : 'Menu'));
+    const scena = parametri.has('stanze') && STANZE_DISPONIBILI ? 'Stanze' : parametri.has('pg') ? 'Gioco' : parametri.has('menu') ? 'Menu' : 'Titolo';
+    void caricaScritte().then(() => this.scene.start(scena));
   }
 }

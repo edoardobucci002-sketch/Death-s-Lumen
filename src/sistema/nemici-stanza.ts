@@ -777,6 +777,12 @@ export class NemiciStanza {
     return presi;
   }
 
+  /** Almeno un nemico vivo sta mostrando l'avviso di un attacco? (per i suggerimenti della prima Veglia) */
+  qualcunoInAvviso(): boolean {
+    for (let i = 0; i < this.orda.numero; i++) if (this.stato[i] === STATO.avviso) return true;
+    return false;
+  }
+
   /** Il nemico i sta preparando un attacco (avviso a terra)? */
   inAvviso(i: number): boolean {
     return this.stato[i] === STATO.avviso;

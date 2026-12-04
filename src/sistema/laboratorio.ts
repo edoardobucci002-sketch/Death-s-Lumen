@@ -15,6 +15,8 @@ import type { Gioco } from '../scene/Gioco';
 import type { LabPartita } from './lab-partita';
 import type { Menu } from '../scene/Menu';
 import type { Stanze } from '../scene/Stanze';
+import type { Titolo } from '../scene/Titolo';
+import { azzeraTutorial } from './tutorial';
 import type { DirezioneColpo, PuntoStanza } from './lab-stanze';
 import { ARMI_COMUNI, ARMI_INIZIALI } from '../data/armi';
 import { MOSAICI_STANZE } from '../data/mosaici';
@@ -298,7 +300,7 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
   // ——— Partita ———
   function schedaPartita(): HTMLElement[] {
     const p = partita();
-    if (!p) return [el('p', 'lab-nota', 'Non sei in una partita. Scegli un personaggio per iniziarne una subito:'), riga(...PERSONAGGI.map((q) => tasto(q.nome, () => { gioco.scene.start('Gioco', { pg: q.id }); setTimeout(ridisegna, 600); })))];
+    if (!p) return [el('p', 'lab-nota', 'Non sei in una partita. Scegli un personaggio per iniziarne una subito:'), riga(...PERSONAGGI.map((q) => tasto(q.nome, () => { avviaScena(gioco, 'Gioco', { pg: q.id }); setTimeout(ridisegna, 600); })))];
     const s = p.lab.stato();
     const min = numero(Math.floor(s.secondi / 60), 0, 15), liv = numero(s.livello, 1, 200);
     return [
@@ -316,14 +318,14 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
       titolo('Nemici'),
       riga(el('span', 'lab-stato', `In campo: ${s.nemici}`), tasto('Elimina tutti', fai((x) => x.lab.evento('eliminaNemici')), 'rosso'), tasto('Riempi 400', fai((x) => x.lab.evento('riempi')))),
       titolo('Personaggio (riparte la partita)'),
-      riga(...PERSONAGGI.map((q) => tasto(q.nome, () => { gioco.scene.start('Gioco', { pg: q.id }); setTimeout(ridisegna, 600); }, q.id === s.pg ? 'acceso' : ''))),
+      riga(...PERSONAGGI.map((q) => tasto(q.nome, () => { avviaScena(gioco, 'Gioco', { pg: q.id }); setTimeout(ridisegna, 600); }, q.id === s.pg ? 'acceso' : ''))),
     ];
   }
 
   // ——— Stanze (gioco a stanze, pivot del 12/11) ———
   let esitoMappe = ''; // il risultato di «Controlla mille mappe»
   function schedaStanze(): HTMLElement[] {
-    const entra = (): void => { for (const k of ['Gioco', 'Menu']) if (gioco.scene.isActive(k)) gioco.scene.stop(k); gioco.scene.start('Stanze'); setTimeout(ridisegna, 600); };
+    const entra = (): void => { avviaScena(gioco, 'Stanze'); setTimeout(ridisegna, 600); };
     const st = stanza();
     if (!st) {
       return [
@@ -522,7 +524,7 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
         ...[0, 1, 2, 3].map((l) => tasto(l ? `liv ${l}` : 'via', f(() => st.lab.donoMosaico(m.dono, l)), st.percorso.passivi[m.dono] === l ? 'acceso' : '')),
       )),
       riga(...[0, 3, 6, 9].map((n) => tasto(`${n} ceri`, f(() => st.lab.ceri(n))))),
-      el('p', 'lab-nota', 'Tre frammenti nelle urne di una Veglia completano il mosaico: la prima volta si accende la sua Vetrata nella Cappella (Menu → Cappella, in fondo) e il suo dono esce nelle carte dalla Veglia dopo; un mosaico già completato dà il Bagliore e 10 Cera. Le urne hanno frammenti solo dopo la prima caduta. «N Vetrate» le accende (salvate) e mette subito i loro doni nelle carte; «Azzera le Vetrate» torna alla prima Veglia di sempre. I doni: Fiamma custodita (danno in più entro 80 px), Ultimo cero (stanza senza ferite = un cero, +4% danno; ferita = se ne spegne uno), Brace nel petto (i Ricaduti a terra bruciano i vicini), Mano tesa (la schivata perfetta cura), Corona incrinata (danno in più ai capi, i loro colpi fanno il 15% in più). Numeri in Numeri → mosaici (MOSAICI, DONI_MOSAICI) e Numeri → doni (PASSIVI).'),
+      el('p', 'lab-nota', 'Tre frammenti nelle urne di una Veglia completano il mosaico: la prima volta si accende la sua Vetrata nella Cappella (LAB → Schermate → La Cappella, in fondo) e il suo dono esce nelle carte dalla Veglia dopo; un mosaico già completato dà il Bagliore e 10 Cera. Le urne hanno frammenti solo dopo la prima caduta. «N Vetrate» le accende (salvate) e mette subito i loro doni nelle carte; «Azzera le Vetrate» torna alla prima Veglia di sempre. I doni: Fiamma custodita (danno in più entro 80 px), Ultimo cero (stanza senza ferite = un cero, +4% danno; ferita = se ne spegne uno), Brace nel petto (i Ricaduti a terra bruciano i vicini), Mano tesa (la schivata perfetta cura), Corona incrinata (danno in più ai capi, i loro colpi fanno il 15% in più). Numeri in Numeri → mosaici (MOSAICI, DONI_MOSAICI) e Numeri → doni (PASSIVI).'),
       titolo('Prova i muri: porta il Lampionaio'),
       riga(vai('centro', 'Al centro'), vai('alto', 'Al muro in alto'), vai('basso', 'Al muro in basso'), vai('sinistra', 'Al muro a sinistra'), vai('destra', 'Al muro a destra'), vai('angolo', "Nell'angolo")),
       el('p', 'lab-nota', 'Poi chiudi il LAB e spingi contro il muro: il Lampionaio deve fermarsi. Le misure della stanza sono in Numeri → stanze (dopo averle cambiate premi Ricomincia).'),
@@ -538,9 +540,9 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
         tasto('Riprendi la Veglia salvata', () => { if (st.lab.riprendiVeglia()) mostra(false); else ridisegna(); }),
         tasto('Cancella la Veglia salvata', f(() => st.lab.cancellaVeglia())),
       ),
-      el('p', 'lab-nota', 'La Veglia si salva da sola entrando in ogni stanza (non nel survivor). «Riprendi» la fa ripartire dall\'ingresso della stanza salvata, come «Continua la Veglia» del menu: la salute e tutto ciò che è successo dopo l\'ingresso tornano come allora. Cadere o battere Seth la cancella.'),
+      el('p', 'lab-nota', 'La Veglia si salva da sola entrando in ogni stanza (non nel survivor). «Riprendi» la fa ripartire dall\'ingresso della stanza salvata, come «Continua» del titolo: la salute e tutto ciò che è successo dopo l\'ingresso tornano come allora. Cadere o battere Seth la cancella.'),
       titolo('Esci'),
-      riga(tasto('Torna al menu', () => { gioco.scene.stop('Stanze'); gioco.scene.start('Menu'); setTimeout(ridisegna, 300); })),
+      riga(tasto('Torna al titolo', () => { avviaScena(gioco, 'Titolo'); setTimeout(ridisegna, 300); })),
     ];
   }
 
@@ -586,7 +588,7 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
       titolo('Prova «pochi e forti» (12/11)'),
       riga(tasto(INTERRUTTORI.pochi ? 'Pochi e forti: sì' : 'Pochi e forti: no', fai((x) => x.lab.pochiEForti(!INTERRUTTORI.pochi)), INTERRUTTORI.pochi ? 'acceso' : ''),
         tasto(INTERRUTTORI.schermo ? 'Armi solo nello schermo: sì' : 'Armi solo nello schermo: no', fai((x) => x.lab.soloSchermo(!INTERRUTTORI.schermo)), INTERRUTTORI.schermo ? 'acceso' : '')),
-      riga(tasto('Riavvia la partita', () => { const p = partita(); if (p) { mostra(false); gioco.scene.start('Gioco', { pg: p.lab.stato().pg }); } })),
+      riga(tasto('Riavvia la partita', () => { const p = partita(); if (p) { mostra(false); avviaScena(gioco, 'Gioco', { pg: p.lab.stato().pg }); } })),
       el('p', 'lab-nota', 'Spenti di partenza: la notte è quella di sempre. «Pochi e forti»: un terzo dei nemici in campo e delle comparse, i nemici comuni hanno il triplo di salute e lasciano il triplo di Lumen; orde, élite e Seth come sempre. Vale per i nemici che nascono da adesso: per provarlo dall\'inizio premi «Riavvia la partita». «Armi solo nello schermo»: le armi non colpiscono, non lasciano stati e non mirano ai nemici fuori dal campo visibile; vale subito. Restano accesi anche per le partite dopo, finché non ricarichi la pagina. Numeri in Numeri → nemici → POCHI_E_FORTI.'),
       titolo('Stati a caso (vecchi, per confrontare)'),
       riga(tasto(!INTERRUTTORI.statiCerti ? 'Stati a caso (vecchi): sì' : 'Stati a caso (vecchi): no', fai((x) => x.lab.statiCerti(!INTERRUTTORI.statiCerti)), !INTERRUTTORI.statiCerti ? 'acceso' : '')),
@@ -675,7 +677,7 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
           void navigator.clipboard?.writeText(copia.value).catch(() => {});
         }),
         tasto('Azzera tutto', () => { for (const [v] of modifiche()) v.padre[v.chiave] = v.originale; scriviSalvati({}); disegna(); }, 'rosso'),
-        tasto('Riavvia la partita', () => { const p = partita(); if (p) { mostra(false); gioco.scene.start('Gioco', { pg: p.lab.stato().pg }); } }),
+        tasto('Riavvia la partita', () => { const p = partita(); if (p) { mostra(false); avviaScena(gioco, 'Gioco', { pg: p.lab.stato().pg }); } }),
       ),
       copia,
       elenco,
@@ -686,12 +688,28 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
   function schedaSchermate(): HTMLElement[] {
     const p = partita();
     const vai = (nome: string, fnz: () => void): HTMLElement => tasto(nome, () => { mostra(false); fnz(); });
+    // il titolo del gioco a stanze (4/12): apre la scena e poi la finestra chiesta
+    const alTitolo = (cosa?: 'impostazioni' | 'come' | 'presentazione'): void => {
+      avviaScena(gioco, 'Titolo');
+      if (!cosa) return;
+      const prova = (n = 0): void => { const t = gioco.scene.isActive('Titolo') ? (gioco.scene.getScene('Titolo') as Titolo) : null; if (t) t.labApri(cosa); else if (n < 30) setTimeout(() => prova(n + 1), 100); };
+      setTimeout(prova, 100);
+    };
     return [
-      titolo('Fuori dalla partita'),
+      titolo('Gioco a stanze'),
       riga(
-        vai('Menu dei personaggi', () => { gioco.scene.start('Menu'); }),
+        vai('Titolo', () => alTitolo()),
+        vai('Presentazione del Lampionaio', () => alTitolo('presentazione')),
+        vai('Come si gioca', () => alTitolo('come')),
+        vai('Impostazioni', () => alTitolo('impostazioni')),
+        vai('Suggerimenti da capo', () => { azzeraTutorial(); avviaScena(gioco, 'Stanze'); }),
+      ),
+      el('p', 'lab-nota', '«Suggerimenti da capo» dimentica i suggerimenti visti e la presentazione e apre una Veglia nuova: i suggerimenti ricompaiono uno alla volta. Il titolo dopo l\'azzeramento mostra di nuovo la presentazione al primo GIOCA.'),
+      titolo('Survivor (congelato: si apre solo da qui)'),
+      riga(
+        vai('Apri il survivor', () => { avviaScena(gioco, 'Menu'); }),
         vai('La Cappella', () => {
-          gioco.scene.start('Menu');
+          avviaScena(gioco, 'Menu');
           const prova = (n = 0): void => { const m = menu(); if (m) m.labApriCappella(); else if (n < 30) setTimeout(() => prova(n + 1), 100); };
           prova();
         }),
@@ -818,4 +836,10 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
     const s = p?.lab.stato();
     if (s) stato.textContent = `Laboratorio · ${s.pg} · ${Math.floor(s.secondi / 60)}:${String(Math.floor(s.secondi % 60)).padStart(2, '0')} · liv. ${s.livello} · urne ${s.urne} · ${Math.round(s.salute)}/${Math.round(s.saluteMassima)} PS`;
   }, 500);
+}
+
+/** Apre una scena (titolo, menu del survivor, notte, stanze) e ferma le altre: due scene accese si disegnerebbero insieme. */
+function avviaScena(gioco: Phaser.Game, chiave: string, dati?: object): void {
+  for (const k of ['Titolo', 'Menu', 'Gioco', 'Stanze']) if (k !== chiave && gioco.scene.isActive(k)) gioco.scene.stop(k);
+  gioco.scene.start(chiave, dati);
 }
