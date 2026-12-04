@@ -28,7 +28,7 @@ export const ELITE_STANZE = {
   massimo: 3, // per Mondo (proposta)
   minimo: 1, // almeno una per Mondo, se la mappa ha una stanza adatta (da rivedere: la proposta lo lascia aperto)
   salute: 1.6, // salute dei nemici d'élite
-  ondataInPiu: { ricaduti: 2, cantori: 1 }, // l'ultima ondata della stanza si ripete con questi nemici
+  ondataInPiu: { ricaduti: 2, cantori: 1, portabara: 1, prefiche: 1 }, // l'ondata in più delle stanze d'élite (dal 4/12 con Portabara e Prefica; da rivedere)
   reliquiari: 1,
   colori: { anello: '#d8a440', segno: '#c8343a' },
 } as const;

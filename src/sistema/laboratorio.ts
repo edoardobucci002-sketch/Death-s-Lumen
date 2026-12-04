@@ -45,6 +45,7 @@ import * as campanaro from '../data/campanaro';
 import * as crt from '../data/crt';
 import { crtAcceso, impostaCrt } from './crt';
 import * as seth from '../data/seth';
+import * as nemiciMondo1 from '../data/nemici-mondo1';
 import { ECHI_STANZE } from '../data/armi-stanze';
 import * as doni from '../data/doni';
 import * as effetti from '../data/effetti';
@@ -65,7 +66,7 @@ import * as stanze from '../data/stanze';
 import * as unioni from '../data/unioni';
 
 const CHIAVE_NUMERI = 'dl-lab-numeri';
-const MODULI: Record<string, Record<string, unknown>> = { abilita, armi, armiStanze, campanaro, crt, doni, effetti, hud, mappa, meta, mondo, mosaici, nemici, oggetti, personaggi, progressione, rarita, ricompense, rompibili, rosario, seth, sopravvivenza, stanze, stati, unioni, unioniStanze };
+const MODULI: Record<string, Record<string, unknown>> = { abilita, armi, armiStanze, campanaro, crt, doni, effetti, hud, mappa, meta, mondo, mosaici, nemici, 'nemici-mondo1': nemiciMondo1, oggetti, personaggi, progressione, rarita, ricompense, rompibili, rosario, seth, sopravvivenza, stanze, stati, unioni, unioniStanze };
 
 // ——— Numeri di src/data/ ———
 type Nodo = Record<string, unknown>;
@@ -473,6 +474,20 @@ export function avviaLaboratorio(gioco: Phaser.Game): void {
         tasto('Pozza di cera', f(() => st.lab.pozza())),
         tasto('Togli tutti', f(() => st.lab.svuota()), 'rosso'),
       ),
+      titolo('Nemici nuovi del Mondo 1'),
+      riga(el('span', 'lab-stato', `Cariche ${s.cariche} · storditi ${s.storditi} · lanci di cenere ${s.lanci} (cerchi a terra ${s.cerchi}) · fili ${s.fili} · velati ora ${s.velati}`)),
+      riga(
+        tasto('Solo il Portabara', () => { st.lab.solo('portabara'); mostra(false); }),
+        tasto('Solo la Spargicenere', () => { st.lab.solo('spargicenere'); mostra(false); }),
+        tasto('Solo la Prefica (con un Ricaduto)', () => { st.lab.solo('prefica'); mostra(false); }),
+      ),
+      riga(
+        tasto('Portabara vicino', f(() => st.lab.nemico('portabara', 220))),
+        tasto('Spargicenere vicino', f(() => st.lab.nemico('spargicenere', 260))),
+        tasto('Prefica vicino', f(() => st.lab.nemico('prefica', 230))),
+        tasto(s.eliteLab ? 'Nemici d\'élite: sì' : 'Nemici d\'élite: no', f(() => st.lab.nemiciElite(!s.eliteLab)), s.eliteLab ? 'acceso' : ''),
+      ),
+      el('p', 'lab-nota', '«Solo …» spegne le ondate e le carte, toglie tutti e fa comparire quel nemico (la Prefica con un Ricaduto da proteggere); chiude il pannello. Il Portabara: a terra una striscia rossa fino al muro che si riempie, poi corre lungo la striscia; contro il muro o un\'urna resta stordito (stelline) ed è il momento di colpirlo. La Spargicenere: resta lontana, pesca la cenere e la lancia; i cerchi arancioni compaiono sulla tua strada (uno su di te, gli altri davanti e dietro) e la cenere cade allo scadere, poi brucia ancora un poco. La Prefica: non attacca; con un gesto lega un alleato con un filo viola e l\'alleato, con l\'anello viola ai piedi, prende metà danno finché lei vive; si tiene dietro di lui. Uscire dalla striscia o da un cerchio all\'ultimo istante dà la Grazia. «Nemici d\'élite: sì» fa nascere d\'élite i nemici che chiami dopo (anello d\'oro, più salute): il Portabara carica due volte, la Spargicenere lancia 5 cerchi, la Prefica lega due alleati. Numeri in Numeri → nemici-mondo1.'),
       riga(
         tasto(s.ondateAutomatiche ? 'Stanza in corso (ondate e carte): sì' : 'Stanza in corso (ondate e carte): no', f(() => st.lab.ondateAutomatiche(!s.ondateAutomatiche)), s.ondateAutomatiche ? 'acceso' : ''),
         tasto(`Rinascita del Ricaduto: ${rin}`, f(() => st.lab.rinascita(s.rinascita === null ? true : s.rinascita ? false : null)), s.rinascita !== null ? 'acceso' : ''),

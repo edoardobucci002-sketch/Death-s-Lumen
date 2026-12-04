@@ -4,6 +4,7 @@
  * anche la sua scheda. Le parole scritte a mano (glossario, meccaniche, frasi dei nemici) stanno in src/data/compendio.ts.
  * Non ci sono numeri di bilanciamento qui: solo come si leggono i dati e come si scrivono per chi gioca.
  */
+import { NEMICI_MONDO1 } from '../data/nemici-mondo1';
 import { BASE, PERSONAGGI } from '../data/personaggi';
 import { ABILITA } from '../data/abilita';
 import { ECHI_STANZE, LANTERNA_STANZE, POTENZIALI } from '../data/armi-stanze';
@@ -236,6 +237,44 @@ export function creaVoci(): Voce[] {
       ['Come batterlo', `fatti sfiorare dal grumo entro ${num(GRAZIA_STANZA.sfioro)} px senza farti toccare (Grazia), poi raggiungilo`],
     ],
   });
+  // i nemici nuovi del Mondo 1 (4/12)
+  const Pb = NEMICI_MONDO1.portabara, Sp = NEMICI_MONDO1.spargicenere, Pr = NEMICI_MONDO1.prefica;
+  v({
+    id: 'nemico-portabara', categoria: 'nemici', nome: 'Portabara', alias: ['Portabara'], sprite: { chiave: Pb.sprite, tag: ['walk', 'idle'] },
+    sottotitolo: 'Nemico · carica', apertura: NEMICI_TESTI.portabara,
+    righe: [
+      ['Salute', num(Pb.salute)], ['Velocità', `${num(Pb.velocita)} px/s, in carica ${num(Pb.carica.velocita)} px/s`], ['Contatto', contatto(Pb.contatto)],
+      ['Carica', `da ${num(Pb.carica.minima)} a ${num(Pb.carica.massima)} px da te; ${num(Pb.carica.danno)} danno`],
+      ['Avviso', `${s(Pb.carica.avviso)} (striscia rossa larga ${num(Pb.carica.larghezza)} px fino al muro)`], ['Ricarica', `${s(Pb.carica.ricarica)} tra una carica e l'altra`],
+      ['Stordito', `${s(Pb.carica.stordito)} se sbatte contro il muro o un'urna`],
+      ['D\'élite', `dopo la prima carica ne fa subito una seconda (avviso ${s(Pb.elite.seconda)})`],
+      ['Come batterlo', 'esci di lato dalla striscia all\'ultimo istante (Grazia), con un muro alle spalle: stordito non si difende'],
+    ],
+  });
+  v({
+    id: 'nemico-spargicenere', categoria: 'nemici', nome: 'Spargicenere', alias: ['Spargicenere'], sprite: { chiave: Sp.sprite, tag: ['walk', 'idle'] },
+    sottotitolo: 'Nemico · da lontano', apertura: NEMICI_TESTI.spargicenere,
+    righe: [
+      ['Salute', num(Sp.salute)], ['Velocità', `${num(Sp.velocita)} px/s`], ['Contatto', contatto(Sp.contatto)],
+      ['Distanza', `resta tra ${num(Sp.distanza.minima)} e ${num(Sp.distanza.massima)} px; lancia entro ${num(Sp.portata)} px`],
+      ['Cenere', `${Sp.cerchi.quanti} cerchi in fila sulla tua strada, ${num(Sp.cerchi.danno)} danno`],
+      ['Avviso', `${s(Sp.avviso)} (cerchi arancioni a terra)`], ['Ricarica', `${s(Sp.ricarica)} tra un lancio e l'altro`],
+      ['Braci', `${num(Sp.braci.danno)} danno, restano ${s(Sp.braci.durata)}`],
+      ['D\'élite', `${Sp.elite.cerchi} cerchi`],
+      ['Come batterla', 'esci di lato dalla fila dei cerchi all\'ultimo istante (Grazia), poi raggiungila'],
+    ],
+  });
+  v({
+    id: 'nemico-prefica', categoria: 'nemici', nome: 'Prefica', alias: ['Prefiche'], sprite: { chiave: Pr.sprite, tag: ['walk', 'idle'] },
+    sottotitolo: 'Nemico · protegge', apertura: NEMICI_TESTI.prefica,
+    righe: [
+      ['Salute', num(Pr.salute)], ['Velocità', `${num(Pr.velocita)} px/s`], ['Contatto', contatto(Pr.contatto)],
+      ['Filo', `lega un nemico entro ${num(Pr.portata)} px; si spezza oltre ${num(Pr.rottura)} px`],
+      ['Velo', `chi è legato prende il ${pc(1 - Pr.riduzione)} del danno (anello viola ai piedi)`],
+      ['D\'élite', `lega ${Pr.elite.fili} nemici`],
+      ['Come batterla', 'girale intorno al nemico che protegge e battila per prima'],
+    ],
+  });
   const K = CAMPANARO;
   v({
     id: 'capo-campanaro', categoria: 'nemici', nome: K.nome, alias: ['Campanaro'], sprite: { chiave: K.sprite, tag: ['walk', 'idle'] },
@@ -285,7 +324,7 @@ export function creaVoci(): Voce[] {
   v({
     id: 'mappa-elite', categoria: 'mappa', nome: 'Stanza d\'élite', alias: ['élite'], apertura: 'Un teschio rosso sopra il medaglione della porta.',
     testo: 'Dentro i nemici sono più forti e hanno un anello d\'oro ai piedi; arriva un\'ondata in più. Ripulita, dopo le carte della sua ricompensa c\'è un Reliquiario.',
-    righe: [['Salute dei nemici', `+${pc(ELITE_STANZE.salute - 1)}`], ['Ondata in più', `${ELITE_STANZE.ondataInPiu.ricaduti} Ricaduti e ${ELITE_STANZE.ondataInPiu.cantori} Cantore`], ['Quante', `da ${ELITE_STANZE.minimo} a ${ELITE_STANZE.massimo} per Mondo, mai attaccate`], ['Premio', `${ELITE_STANZE.reliquiari} Reliquiario`]],
+    righe: [['Salute dei nemici', `+${pc(ELITE_STANZE.salute - 1)}`], ['Ondata in più', `${ELITE_STANZE.ondataInPiu.ricaduti} Ricaduti, ${ELITE_STANZE.ondataInPiu.cantori} Cantore, ${ELITE_STANZE.ondataInPiu.portabara} Portabara e ${ELITE_STANZE.ondataInPiu.prefiche} Prefica`], ['Quante', `da ${ELITE_STANZE.minimo} a ${ELITE_STANZE.massimo} per Mondo, mai attaccate`], ['Premio', `${ELITE_STANZE.reliquiari} Reliquiario`]],
   });
   v({ id: 'mappa-capo', categoria: 'mappa', nome: 'Stanza del capo', apertura: 'Stanza doppia in fondo alla mappa: entrato, le porte si chiudono alle spalle.', righe: [['Si apre', 'con la chiave del Campanaro'], ['Dentro', Z.nome]] });
   v({ id: 'mappa-chiusa', categoria: 'mappa', nome: 'Porta chiusa a chiave', apertura: 'Porta sempre a un vicolo cieco, mai sulla strada per il capo.', righe: [['Si apre', 'con una chiave (tasto «Apri» davanti alla porta, o E)'], ['Dietro', `il Tesoro, oppure una stanza con la ricompensa doppia (${PE.giriDoppia} giri di carte)`], ['Quante', `da ${M.serrate.minimo} a ${M.serrate.massimo} per Mondo`]] });

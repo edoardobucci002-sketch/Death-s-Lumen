@@ -935,6 +935,30 @@ const tipo = (id) => N.NEMICI.find((t) => t.id === id);
   stessiNomi('Nemici', tn, RIGHE_NEMICI.map((r) => r[0]));
   for (const [nome, modello, ...attesi] of RIGHE_NEMICI) conRiga(tn, nome, (r) => inTesto(r.Numero, nome, modello, ...attesi));
 
+  // i nemici nuovi del Mondo 1 (4/12)
+  const M1 = D('nemici-mondo1').NEMICI_MONDO1, PB = M1.portabara, SP = M1.spargicenere, PR = M1.prefica;
+  conRiga(tn, 'Contatto', (r) => inTesto(r.Note, 'Contatto (nemici nuovi)', 'Portabara {}–{}, Spargicenere {}–{}, Prefica {}–{}', PB.contatto[0], PB.contatto[1], SP.contatto[0], SP.contatto[1], PR.contatto[0], PR.contatto[1]));
+  const t1 = tabella('| Valore dei nemici del Mondo 1 | Numero |');
+  const RIGHE_MONDO1 = [
+    ['Portabara', 'salute {}, velocità {} px/s, corpo {} px', PB.salute, PB.velocita, PB.raggio],
+    ['Carica', 'tra {} e {} px; avviso {} s, striscia larga {} px; corsa a {} px/s, al massimo {} px; danno {}', PB.carica.minima, PB.carica.massima, PB.carica.avviso, PB.carica.larghezza, PB.carica.velocita, PB.carica.corsa, PB.carica.danno],
+    ['Stordito', '{} s contro il muro o un\'urna; {} s se si ferma da solo', PB.carica.stordito, PB.carica.recupero],
+    ['Portabara d\'élite', 'seconda carica con avviso {} s', PB.elite.seconda],
+    ['Spargicenere', 'salute {}, velocità {} px/s, corpo {} px, tra {} e {} px', SP.salute, SP.velocita, SP.raggio, SP.distanza.minima, SP.distanza.massima],
+    ['Cenere', '{} cerchi di {} px a {} px l\'uno dall\'altro; avviso {} s, lancio nei primi {} s; danno {}', SP.cerchi.quanti, SP.cerchi.raggio, SP.cerchi.passo, SP.avviso, SP.lancio, SP.cerchi.danno],
+    ['Braci', '{} s, danno {}', SP.braci.durata, SP.braci.danno],
+    ['Spargicenere d\'élite', '{} cerchi', SP.elite.cerchi],
+    ['Prefica', 'salute {}, velocità {} px/s, corpo {} px', PR.salute, PR.velocita, PR.raggio],
+    ['Filo', 'lega entro {} px, si spezza oltre {} px; gesto {} s; il legato prende il {}% del danno', PR.portata, PR.rottura, PR.avviso, pct(1 - PR.riduzione)],
+    ['Posto della Prefica', '{} px dietro il legato; da sola a {} px da te', PR.dietro, PR.fuga],
+    ['Prefica d\'élite', '{} fili', PR.elite.fili],
+  ];
+  stessiNomi('Nemici del Mondo 1', t1, RIGHE_MONDO1.map((r) => r[0]));
+  for (const [nome, modello, ...attesi] of RIGHE_MONDO1) conRiga(t1, nome, (r) => inTesto(r.Numero, nome, modello, ...attesi));
+  conRiga(t1, 'Carica', (r) => inTesto(r.Note, 'Carica (quando)', 'la prima dopo {} s, poi ogni {} s', PB.carica.prima, PB.carica.ricarica));
+  conRiga(t1, 'Cenere', (r) => inTesto(r.Note, 'Cenere (quando)', 'entro {} px; il primo dopo {} s, poi ogni {} s', SP.portata, SP.primoLancio, SP.ricarica));
+  conRiga(t1, 'Filo', (r) => inTesto(r.Note, 'Filo (quando)', 'il primo dopo {} s; {} s dopo un filo spezzato', PR.prima, PR.ricarica));
+
   const tb = tabella('| Valore dell\'abilità | Numero |');
   const AB = SZ.ABILITA_STANZA;
   const RIGHE_ABILITA = [
@@ -952,8 +976,9 @@ const tipo = (id) => N.NEMICI.find((t) => t.id === id);
     ['Ingresso', 'almeno {} porte', MA.porteIngresso],
     ['Campanaro', 'a {} della distanza del Boss', MA.campanaro],
     ['Ricompense', 'Luce {}, Sacro {}, Ombra {}, Terra {}, dono {}', MA.ricompense.luce, MA.ricompense.sacro, MA.ricompense.ombra, MA.ricompense.terra, MA.ricompense.dono],
-    ['Ondate', 'a 1 porta dall\'ingresso: {} Ricaduti e {} Cantore, poi {} e {}; a 2 porte: {} e {}, poi {} e {}, poi {} e {}; da 3 porte in su: {} e {}, poi {} e {}, poi {} e {}',
-      ...O.flat().flatMap((o) => [o.ricaduti, o.cantori])],
+    // dal 4/12 ogni ondata è «Ricaduti+Cantori+Portabara+Spargicenere+Prefiche»
+    ['Ondate', O.map((riga, i) => ['a 1 porta dall\'ingresso: ', 'a 2 porte: ', 'da 3 porte in su: '][i] + riga.map(() => '{}+{}+{}+{}+{}').join(', poi ')).join('; '),
+      ...O.flat().flatMap((o) => [o.ricaduti, o.cantori, o.portabara ?? 0, o.spargicenere ?? 0, o.prefiche ?? 0])],
     ['Carte', '{}, dopo {} s; verticali {} × {}; pop in {} s a {} scatti, {} s l\'una dall\'altra', PE.quanteCarte, PE.attesaCarte, H.CARTA_STANZA.l, H.CARTA_STANZA.a, PE.carte.pop, PE.carte.scatti, PE.carte.sfasamento],
     ['Build', 'al massimo {} Echi e {} doni', PE.echi, PE.doni],
     ['Porte', 'larghe {} px; entrando si compare {} px dentro la stanza', SZ.PORTE.larghezza, SZ.PORTE.entrata],
@@ -975,7 +1000,7 @@ const tipo = (id) => N.NEMICI.find((t) => t.id === id);
   const R = RI.RELIQUIARIO_STANZE, E = RI.ELITE_STANZE, L = RI.LACRIME;
   const tm = tabella('| Il Mondo 1 completo |');
   conRiga(tm, 'Reliquiario', (r) => inTesto(r.Numero, 'Reliquiario', '{} carte; {} amuleti; potenziamento doppio di {} giri da {} carte; {} dal Campanaro', R.carte, R.amuleti, R.potenziamento.giri, R.potenziamento.carte, R.campanaro));
-  conRiga(tm, 'Stanze d\'élite', (r) => inTesto(r.Numero, 'Stanze d\'élite', 'da {} a {} per Mondo, {}% per stanza adatta; nemici con salute ×{}; ondata in più di {} Ricaduti e {} Cantore; {} Reliquiario', E.minimo, E.massimo, pct(E.probabilita), E.salute, E.ondataInPiu.ricaduti, E.ondataInPiu.cantori, E.reliquiari));
+  conRiga(tm, 'Stanze d\'élite', (r) => inTesto(r.Numero, 'Stanze d\'élite', 'da {} a {} per Mondo, {}% per stanza adatta; nemici con salute ×{}; ondata in più di {} Ricaduti e {} Cantore, {} Portabara e {} Prefica; {} Reliquiario', E.minimo, E.massimo, pct(E.probabilita), E.salute, E.ondataInPiu.ricaduti, E.ondataInPiu.cantori, E.ondataInPiu.portabara ?? 0, E.ondataInPiu.prefiche ?? 0, E.reliquiari));
   conRiga(tm, 'Lacrime', (r) => inTesto(r.Numero, 'Lacrime', 'Ricaduto e Cantore {}, nemico d\'élite {}, Campanaro {}; volano da {} px a {} px al secondo', L.ricaduto, L.elite, L.campanaro, L.raccolta, L.volo));
   vero('Lacrime', L.ricaduto === L.cantore, 'Ricaduto e Cantore lasciano Lacrime diverse: il GDD le scrive insieme');
   conRiga(tm, 'Rosario', (r) => inTesto(r.Numero, 'Rosario', '{} grani; in Peccato il danno subito ×{}', RI.ROSARIO_STANZE.grani, 1 + RI.ROSARIO_STANZE.peccato));

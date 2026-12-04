@@ -12,6 +12,15 @@ Le regole vincolanti del gioco a stanze sono **sospese** finché non ci sono il 
 
 ## Registro
 
+### 4/12 (notte) — Tre nemici nuovi del Mondo 1: prima misura (numeri di Claude, *da rivedere*)
+
+Portabara, Spargicenere e Prefica (`NEMICI_MONDO1` in `src/data/nemici-mondo1.ts`; valori nel GDD, «I nemici nuovi del Mondo 1»). Criteri: la salute segue il ruolo (il Portabara, che carica, è il più robusto, 110, ma da stordito non si difende; la Spargicenere fragile come il Cantore, 45; la Prefica 55, perché va raggiunta dietro chi protegge); i danni restano nella fascia di Ricaduto e Cantore (carica 20, cenere 14, braci 5), gli avvisi sono lunghi quanto quelli che già ci sono (0,8 s la striscia, 1,1 s i cerchi). **Le ondate non hanno più nemici, ma nemici diversi**: a ogni profondità il totale è rimasto tra 4 e 8, ma alcuni Ricaduti e Cantori sono stati sostituiti dai nuovi (tabella del percorso nel GDD); l'ondata in più delle stanze d'élite ha anche un Portabara e una Prefica.
+
+- `npm run sim-stanze -- 24` (il bot gioca senza Cappella), prima (4/12 sera) · ora: **arrivati al Boss 6 · 8**, **Seth battuto 1 · 0**; cadute al Campanaro 16 · 15, contro Seth 5 · 8, nelle stanze normali 2 · 1 (una a 2 porte dall'ingresso). Tutto dentro il rumore (±12 punti con 24 Veglie): i nemici nuovi non rendono le stanze né più facili né più difficili per il bot, che resta fermo al Campanaro come prima.
+- Per stanza (in ordine) il danno subito sale piano: 19, 13, 27, 18, 21, 24, 32, 54, 44, 67; schivate perfette 9,2 a Veglia (erano circa 10), nemici battuti 102 a Veglia (erano circa 100), Lanterna 63% del danno.
+- Il bot vede la striscia del Portabara e i cerchi della Spargicenere dopo il suo tempo di reazione (0,25 s) e non cerca la Prefica apposta: chi gioca a mano sentirà di più la Prefica (un Ricaduto velato regge il doppio) e meno la carica (è facile farla sbattere contro il muro).
+- `npm run prova`: carica che ferisce, stordimento contro il muro, schivata della striscia, cenere che ferisce, schivata del cerchio, filo della Prefica, su computer e sui telefoni in orizzontale; Veglia salvata identica.
+
 ### 4/12 (sera) — Revisione del Mondo 1: Sosta più cara, Lacrime più lente, Patto di sangue più debole
 
 Decisi da Edoardo con l'artifact di revisione; i valori esatti sono di Claude, *da rivedere*:

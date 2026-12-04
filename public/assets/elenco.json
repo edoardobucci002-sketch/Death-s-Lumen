@@ -723,6 +723,33 @@
       "tag": []
     },
     {
+      "chiave": "Portabara",
+      "categoria": "nemici",
+      "immagine": "assets/nemici/Portabara.png",
+      "dati": "assets/nemici/Portabara.json",
+      "versioneFile": 1,
+      "tag": [
+        "idle",
+        "walk",
+        "attack",
+        "special",
+        "death"
+      ]
+    },
+    {
+      "chiave": "Prefica",
+      "categoria": "nemici",
+      "immagine": "assets/nemici/Prefica.png",
+      "dati": "assets/nemici/Prefica.json",
+      "versioneFile": 1,
+      "tag": [
+        "idle",
+        "walk",
+        "attack",
+        "death"
+      ]
+    },
+    {
       "chiave": "Reliquiario",
       "categoria": "oggetti",
       "immagine": "assets/oggetti/Reliquiario.png",
@@ -812,6 +839,19 @@
       "dati": "assets/effetti/Simbolo_Sepolto.json",
       "versioneFile": 2,
       "tag": []
+    },
+    {
+      "chiave": "Spargicenere",
+      "categoria": "nemici",
+      "immagine": "assets/nemici/Spargicenere.png",
+      "dati": "assets/nemici/Spargicenere.json",
+      "versioneFile": 1,
+      "tag": [
+        "idle",
+        "walk",
+        "attack",
+        "death"
+      ]
     },
     {
       "chiave": "Turibolo_Nube",

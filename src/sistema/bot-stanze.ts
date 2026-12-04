@@ -24,6 +24,9 @@ import { MOSSA_CAPO } from './campanaro';
 import { SETH } from '../data/seth';
 import { MOSSA_SETH } from './seth';
 import { STATO, type NemiciStanza } from './nemici-stanza';
+import { NemiciMondo1, STATO_MONDO1 } from './nemici-mondo1';
+import { NEMICI_MONDO1 } from '../data/nemici-mondo1';
+import { ID_PORTABARA } from './orda';
 import { areaCamminabile } from './stanza';
 import { Caso } from './caso';
 import type { Dono } from './doni';
@@ -107,6 +110,15 @@ export class BotStanze {
         s += this.pericoloSeth(x, y, d, n, i, corpo);
         continue;
       }
+      if (NemiciMondo1.nuovo(o.tipo[i])) {
+        // i nemici nuovi (4/12): fuori dalla striscia del Portabara (dopo il tempo di reazione) e non addosso a nessuno
+        if (o.tipo[i] === ID_PORTABARA) {
+          const corre = st === STATO_MONDO1.corsa, visto = st === STATO.avviso && n.mondo1.avviso(i) - n.tempo[i] >= B.reazione;
+          if ((corre || visto) && n.mondo1.nellaStriscia(i, x, y, m)) s += B.pesi.graffio;
+        }
+        if (d < o.raggio[i] + corpo + m) s += (o.raggio[i] + corpo + m - d) * B.pesi.vicino;
+        continue;
+      }
       if (st === STATO.avviso) {
         const visto = (ricaduto ? R.avviso : C.avviso) - n.tempo[i] >= B.reazione;
         if (!visto) continue;
@@ -139,6 +151,13 @@ export class BotStanze {
     for (let k = 0; k < P.numero; k++) {
       const gx = P.pX[k] + P.pVX[k] * B.avanti, gy = P.pY[k] + P.pVY[k] * B.avanti, r = P.pR[k] + corpo + m * 2;
       if (vicinoAlSegmento(x, y, P.pX[k], P.pY[k], gx, gy) < r) s += B.pesi.grumo;
+    }
+    // i cerchi della Spargicenere (4/12): fuori da quelli in arrivo (dopo il tempo di reazione) e dalle braci
+    const M1 = n.mondo1, rc = NEMICI_MONDO1.spargicenere.cerchi.raggio + corpo + m;
+    for (let c = 0; c < M1.cerchi; c++) {
+      if (M1.cFase[c] === 0 && M1.cDurata[c] - M1.cTempo[c] < B.reazione) continue;
+      const ex = x - M1.cX[c], ey = (y - M1.cY[c]) * 2;
+      if (ex * ex + ey * ey < rc * rc) s += M1.cFase[c] === 0 ? B.pesi.graffio : B.pesi.pozza;
     }
     // le pozze di cera: ellissi a terra larghe il doppio di quanto sono alte
     for (let k = 0; k < n.pozze; k++) {

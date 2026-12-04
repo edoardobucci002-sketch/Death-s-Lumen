@@ -42,7 +42,7 @@ const D = (nome) => richiedi('./' + nome + '.js');
 const P = D('personaggi'), AB = D('abilita'), DO = D('doni'), AS = D('armi-stanze'), US = D('unioni-stanze');
 const MO = D('mosaici'), ST = D('stati'), SZ = D('stanze'), CA = D('campanaro'), SE = D('seth'), RA = D('rarita');
 const RO = D('rompibili'), MA = D('mappa'), GL = D('glossario'), V = D('voti'), SO = D('sopravvivenza'), DOM = D('doni');
-const RI = D('ricompense'), ME = D('meta'), RS_ = D('rosario');
+const RI = D('ricompense'), ME = D('meta'), RS_ = D('rosario'), NM = D('nemici-mondo1');
 fs.rmSync(tmp, { recursive: true, force: true });
 
 // --- Gli asset: elenco, PNG e animazioni -------------------------------------------------------
@@ -224,7 +224,7 @@ const PAROLE = [
   [/\bcritico\b/i, 'Colpo critico'], [/\bfiaschetta\b/i, 'Fiaschetta'], [/\bsors[oi]\b/i, 'Fiaschetta'],
   [/\bmaledett[oaie]\b|\bmaledic\w*/i, 'Maledetto'], [/\babbagliat[oaie]\b|\babbagli\w*/i, 'Abbagliato'], [/\bconsacr\w+/i, 'Consacrato'],
   [/\bsepolt[oaie]\b|\bseppellisce\b/i, 'Sepolto'], [/\binterrat[oaie]\b/i, 'Interramento'], [/\bRicadut[oi]\b/i, 'Ricaduto'],
-  [/\bCantor[ei]\b/, 'Cantore'], [/\bcapi\b/i, 'Capi'], [/\bEcho\b|\bEch[oi]\b/, 'Echi'], [/\bFendente\b/, 'Lanterna'],
+  [/\bCantor[ei]\b/, 'Cantore'], [/\bPortabara\b/, 'Portabara'], [/\bSpargicenere\b/, 'Spargicenere'], [/\bPrefic[ah]e?\b/, 'Prefica'], [/\bcapi\b/i, 'Capi'], [/\bEcho\b|\bEch[oi]\b/, 'Echi'], [/\bFendente\b/, 'Lanterna'],
   [/\breazion[ei]\b/i, 'Reazioni'], [/\bricarica\b/i, 'Glossario#Ricarica'], [/\barea\b/i, 'Glossario#Area'],
   [/\bsalute\b/i, 'Glossario#Salute'], [/\bpozz[ae]\b/i, 'Acqua santa'], [/\bcero\b|\bceri\b/i, 'Ultimo cero'],
   [/\bCera\b/, 'Cera'], [/\bcarica\b/, 'Glossario#Carica'], [/\bciech?[oi]\b|\bcecità\b/i, 'Abbacinio'],
@@ -516,6 +516,48 @@ scheda('Reazioni', 'Reazioni', {
     ],
     corpo: `## Sprite\n\n- ${statoSprite(C.sprite, 'Cantore', 'sprite')}\n- Grumo: ${statoSprite(N.effetti.grumo, 'Cantore', 'grumo')}\n- Pozza: ${statoSprite(N.effetti.pozza, 'Cantore', 'pozza')}`,
   });
+  // i nemici nuovi del Mondo 1 (4/12)
+  const Pb = NM.NEMICI_MONDO1.portabara, Sp = NM.NEMICI_MONDO1.spargicenere, Pr = NM.NEMICI_MONDO1.prefica;
+  const contattoDi = (c) => `da ${num(c[0])} a ${num(c[1])} danno a chi lo tocca`;
+  scheda('Nemici', 'Portabara', {
+    tipo: 'Nemico', tag: ['mondo-1', 'carica'], immagini: [sprite(Pb.sprite, ['walk'])],
+    citazione: 'Porta una bara sopra la testa; da lontano la abbassa come un ariete e carica in linea retta fino al muro.',
+    righe: [
+      ['Salute', num(Pb.salute)], ['Velocità', `${num(Pb.velocita)} px/s, in carica ${num(Pb.carica.velocita)} px/s`], ['Corpo', `${num(Pb.raggio)} px`], ['Contatto', contattoDi(Pb.contatto)],
+      ['Carica', `quando sei tra ${num(Pb.carica.minima)} e ${num(Pb.carica.massima)} px; ${num(Pb.carica.danno)} danno, al massimo ${num(Pb.carica.corsa)} px di corsa`],
+      ['Avviso', `${num(Pb.carica.avviso)} s (striscia rossa larga ${num(Pb.carica.larghezza)} px fino al muro)`], ['Ricarica', `${num(Pb.carica.ricarica)} s (la prima dopo ${num(Pb.carica.prima)} s)`],
+      ['Stordito', `${num(Pb.carica.stordito)} s se sbatte contro il muro o un'urna; ${num(Pb.carica.recupero)} s fermo se si ferma da solo`],
+      ['D\'élite', `una seconda carica subito dopo, con l'avviso di ${num(Pb.elite.seconda)} s`],
+      ['Difesa', `${L('Grazia')}: uscire di lato dalla striscia all'ultimo`],
+    ],
+    corpo: `## Sprite\n\n- ${statoSprite(Pb.sprite, 'Portabara', 'sprite')}`,
+  });
+  scheda('Nemici', 'Spargicenere', {
+    tipo: 'Nemico', tag: ['mondo-1', 'a-distanza'], immagini: [sprite(Sp.sprite, ['walk'])],
+    citazione: 'Una vecchia curva sulla sua urna di braci: lancia la cenere ad arco sulla tua strada.',
+    righe: [
+      ['Salute', num(Sp.salute)], ['Velocità', `${num(Sp.velocita)} px/s`], ['Corpo', `${num(Sp.raggio)} px`], ['Contatto', contattoDi(Sp.contatto)],
+      ['Distanza', `tra ${num(Sp.distanza.minima)} e ${num(Sp.distanza.massima)} px; lancia entro ${num(Sp.portata)} px`],
+      ['Cenere', `${Sp.cerchi.quanti} cerchi di ${num(Sp.cerchi.raggio)} px in fila sulla tua strada, a ${num(Sp.cerchi.passo)} px l'uno dall'altro; ${num(Sp.cerchi.danno)} danno`],
+      ['Avviso', `${num(Sp.avviso)} s (cerchi arancioni a terra; la cenere parte dopo ${num(Sp.lancio)} s)`], ['Ricarica', `${num(Sp.ricarica)} s (il primo lancio dopo ${num(Sp.primoLancio)} s)`],
+      ['Braci', `${num(Sp.braci.danno)} danno a chi ci passa, per ${num(Sp.braci.durata)} s`],
+      ['D\'élite', `${Sp.elite.cerchi} cerchi`],
+      ['Difesa', `${L('Grazia')}: uscire dal cerchio all'ultimo`],
+    ],
+    corpo: `## Sprite\n\n- ${statoSprite(Sp.sprite, 'Spargicenere', 'sprite')}\n- Cerchi, cenere in volo e braci: disegnati dal codice, da fare.`,
+  });
+  scheda('Nemici', 'Prefica', {
+    tipo: 'Nemico', tag: ['mondo-1', 'protegge'], alias: ['Prefiche'], immagini: [sprite(Pr.sprite, ['walk'])],
+    citazione: 'Piange velata e non attacca: lega un altro nemico con un filo di luce viola e lo protegge.',
+    righe: [
+      ['Salute', num(Pr.salute)], ['Velocità', `${num(Pr.velocita)} px/s`], ['Corpo', `${num(Pr.raggio)} px`], ['Contatto', contattoDi(Pr.contatto)],
+      ['Filo', `lega un nemico entro ${num(Pr.portata)} px (non i capi, non un'altra Prefica) con un gesto di ${num(Pr.avviso)} s; si spezza oltre ${num(Pr.rottura)} px`],
+      ['Velo', `il nemico legato prende il ${pc(1 - Pr.riduzione)} del danno finché lei vive (anello viola ai piedi)`],
+      ['Si muove', `${num(Pr.dietro)} px dietro il nemico legato, dalla parte opposta alla tua; da sola resta a ${num(Pr.fuga)} px da te`],
+      ['D\'élite', `lega ${Pr.elite.fili} nemici`],
+    ],
+    corpo: `## Sprite\n\n- ${statoSprite(Pr.sprite, 'Prefica', 'sprite')}\n- Il filo e l'anello viola: disegnati dal codice, da fare.`,
+  });
   const K = CA.CAMPANARO;
   scheda('Nemici', K.nome, {
     tipo: 'Mini-boss', tag: ['capo', 'mondo-1'], immagini: [sprite(K.sprite, ['walk'])],
@@ -610,7 +652,7 @@ scheda('Mosaici', 'Mosaici e Vetrate', {
   scheda('Oggetti', 'Lacrime di Lumen', {
     tipo: 'Oggetto', alias: ['Lacrime', 'Lacrima'], citazione: 'Le lasciano i nemici battuti: la moneta della Sosta. A fine Veglia si perdono.',
     righe: [
-      ['Ricaduto, Cantore', `${RI.LACRIME.ricaduto}`], ['Nemico d\'élite', `${RI.LACRIME.elite}`], ['Campanaro', `${RI.LACRIME.campanaro}`],
+      ['Ricaduto, Cantore e gli altri nemici', `${RI.LACRIME.ricaduto}`], ['Nemico d\'élite', `${RI.LACRIME.elite}`], ['Campanaro', `${RI.LACRIME.campanaro}`],
       ['Volano verso di te', `entro ${RI.LACRIME.raccolta} px (+10% per livello del Cero del raccolto); a stanza ripulita tutte`],
       ['Si spendono', L('Sosta')],
     ],
@@ -688,8 +730,8 @@ for (const [id, g] of Object.entries(RA.GRADI)) {
       ['Carte', `${PE.quanteCarte} a stanza ripulita; al massimo ${PE.echi} ${L('Echi')} e ${PE.doni} doni`],
       ['Ondate', `una ogni ${PE.intervallo} s; più lontano dall'ingresso, più nemici`],
     ],
-    corpo: '## Ondate\n\n| Porte dall\'ingresso | Ondate (Ricaduti + Cantori) |\n|---|---|\n' +
-      PE.ondate.map((o, i) => `| ${i + 1}${i === PE.ondate.length - 1 ? '+' : ''} | ${o.map((x) => `${x.ricaduti}+${x.cantori}`).join(' · ')} |`).join('\n'),
+    corpo: '## Ondate\n\n| Porte dall\'ingresso | Ondate (Ricaduti + Cantori + Portabara + Spargicenere + Prefiche) |\n|---|---|\n' +
+      PE.ondate.map((o, i) => `| ${i + 1}${i === PE.ondate.length - 1 ? '+' : ''} | ${o.map((x) => [x.ricaduti, x.cantori, x.portabara ?? 0, x.spargicenere ?? 0, x.prefiche ?? 0].join('+')).join(' · ')} |`).join('\n'),
   });
   scheda('Stanze', "Stanza d'affinità", {
     tipo: 'Stanza', immagini: Object.values(MEDAGLIONE).map((k) => sprite(k)),
@@ -715,7 +757,7 @@ for (const [id, g] of Object.entries(RA.GRADI)) {
       tipo: 'Stanza', citazione: 'Un teschio rosso sopra il medaglione della porta: nemici più forti, un Reliquiario in premio.',
       righe: [
         ['Quante', `da ${E.minimo} a ${E.massimo} per Mondo (${pc(E.probabilita)} per stanza adatta), mai attaccate, a 2 porte o più dall'ingresso`],
-        ['Nemici', `+${pc(E.salute - 1)} salute, anello d'oro ai piedi; un'ondata in più di ${E.ondataInPiu.ricaduti} ${L('Ricaduto', 'Ricaduti')} e ${E.ondataInPiu.cantori} ${L('Cantore')}`],
+        ['Nemici', `+${pc(E.salute - 1)} salute, anello d'oro ai piedi; un'ondata in più di ${E.ondataInPiu.ricaduti} ${L('Ricaduto', 'Ricaduti')}, ${E.ondataInPiu.cantori} ${L('Cantore')}, ${E.ondataInPiu.portabara ?? 0} ${L('Portabara')} e ${E.ondataInPiu.prefiche ?? 0} ${L('Prefica')}`],
         ['Premio', `le carte della sua ricompensa, poi ${E.reliquiari} ${L('Reliquiario')}`],
       ],
       corpo: '## Sprite\n\n- Il teschio sopra la porta e l\'anello d\'oro: disegnati dal codice, da fare.',

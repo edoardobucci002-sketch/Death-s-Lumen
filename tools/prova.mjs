@@ -1459,6 +1459,59 @@ for (const [nome, disp] of [
     const p1 = await st();
     if (p1.ferite !== p0.ferite + 1) errori.push(`la pozza di cera sotto i piedi non ferisce (colpi subiti ${p0.ferite} → ${p1.ferite})`);
     if (!(await quando('l.stato().pozze === 0', '', 2500))) errori.push('la pozza di cera non sparisce dopo 2 s');
+    // i nemici nuovi del Mondo 1 (4/12): il Portabara carica lungo la striscia e contro il muro resta stordito; uscire dalla
+    // striscia all'ultimo dà la Grazia. La Spargicenere fa cadere la cenere sui cerchi (uno sotto di te); uscire dal cerchio
+    // all'ultimo dà la Grazia. La Prefica lega un alleato con il filo e lo vela
+    {
+      await L('svuota');
+      await L('cura');
+      await L('vai', 'centro');
+      await pag.waitForTimeout(600);
+      const m0 = await st(), c1 = await st();
+      await L('nemicoIn', 'portabara', c1.x + 200, c1.y);
+      if (!(await quando('l.stato().cariche > 0', '', 4000))) errori.push('il Portabara non carica');
+      await pag.waitForTimeout(900);
+      const m1 = await st();
+      if (m1.ferite <= m0.ferite) errori.push(`la carica del Portabara non ferisce chi resta nella striscia (colpi subiti ${m0.ferite} → ${m1.ferite})`);
+      if (!(await quando('l.stato().storditi > 0', '', 2000))) errori.push('il Portabara contro il muro non resta stordito');
+      await L('svuota');
+      await L('cura');
+      await L('vai', 'centro');
+      await pag.waitForTimeout(700);
+      const c2 = await st();
+      await L('nemicoIn', 'portabara', c2.x + 200, c2.y);
+      if (!(await quando('l.prossimoAttacco() <= 0.15', 'l.sposta(0, 64)', 4000))) errori.push('il Portabara non prepara la carica');
+      await pag.waitForTimeout(700);
+      const m2 = await st();
+      if (m2.schivate !== c2.schivate + 1) errori.push(`uscire dalla striscia all'ultimo non dà la Grazia (schivate ${c2.schivate} → ${m2.schivate})`);
+      if (m2.ferite !== c2.ferite) errori.push('uscito dalla striscia, la carica ferisce lo stesso');
+      await L('svuota');
+      await L('cura');
+      await L('vai', 'centro');
+      await quando('l.stato().grazia <= 0', '', 4000);
+      const c3 = await st();
+      await L('nemicoIn', 'spargicenere', c3.x + 260, c3.y);
+      if (!(await quando('l.stato().lanci > 0', '', 4000))) errori.push('la Spargicenere non lancia la cenere');
+      else {
+        const k = await st();
+        if (k.cerchi < 3) errori.push(`la Spargicenere lancia meno di 3 cerchi (${k.cerchi})`);
+      }
+      await pag.waitForTimeout(1300);
+      const m3 = await st();
+      if (m3.ferite <= c3.ferite) errori.push(`la cenere non ferisce chi resta nel cerchio (colpi subiti ${c3.ferite} → ${m3.ferite})`);
+      await L('cura');
+      await pag.waitForTimeout(600);
+      const c4 = await st();
+      if (!(await quando('l.prossimoAttacco() <= 0.15 && l.stato().cerchi >= 3', 'l.sposta(0, 70)', 6000))) errori.push('la Spargicenere non lancia di nuovo');
+      await pag.waitForTimeout(400);
+      const m4 = await st();
+      if (m4.schivate !== c4.schivate + 1) errori.push(`uscire dal cerchio all'ultimo non dà la Grazia (schivate ${c4.schivate} → ${m4.schivate})`);
+      await L('solo', 'prefica');
+      if (!(await quando('l.stato().fili > 0 && l.stato().velati > 0', '', 4000))) errori.push('la Prefica non lega il Ricaduto con il filo');
+      await pag.screenshot({ path: `prove/${nome}-nemici-nuovi.png` });
+      await L('ondateAutomatiche', true);
+      nota += ', nemici nuovi sì';
+    }
     // nemico battuto: un Ricaduto cade con i colpi automatici che bastano di sicuro (salute / danno minimo) e resta a terra; senza rinascita poi sparisce, con la rinascita si rialza
     await L('svuota');
     await quando('l.stato().grazia <= 0', '', 4000); // senza Grazia: il conto dei colpi è quello normale

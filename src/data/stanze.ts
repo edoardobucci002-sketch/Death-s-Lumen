@@ -4,6 +4,7 @@
  * Tutti i valori sono proposte di Claude (da rivedere): misure, colori e margini si provano sul Galaxy S25.
  */
 
+import { NEMICI_MONDO1 } from './nemici-mondo1';
 import { CAMPANARO } from './campanaro';
 import { SETH } from './seth';
 
@@ -212,6 +213,9 @@ export const NEMICI_STANZA = {
  * Come arrivano i nemici: dove e con quale segno. Le ondate di ogni stanza sono in PERCORSO; «ricaduti» e «cantori» qui
  * sono l'ondata del pulsante «Ondata» del LAB.
  */
+/** I nemici di un'ondata: Ricaduti e Cantori, e dal 4/12 i nemici nuovi del Mondo 1 (se mancano, nessuno). */
+export interface Ondata { ricaduti: number; cantori: number; portabara?: number; spargicenere?: number; prefiche?: number }
+
 export const ONDATA = {
   ricaduti: 3,
   cantori: 2,
@@ -294,6 +298,10 @@ export const TIPI_ORDA_STANZE = [
   { id: 'cantore', sprite: NEMICI_STANZA.cantore.sprite, raggio: NEMICI_STANZA.cantore.raggio, danno: NEMICI_STANZA.cantore.grumo.danno, attraversa: false, pesante: false, comportamento: 'stanze' },
   { id: 'campanaro', sprite: CAMPANARO.sprite, raggio: CAMPANARO.raggio, danno: CAMPANARO.carica.danno, attraversa: false, pesante: true, comportamento: 'stanze' },
   { id: 'seth', sprite: SETH.sprite, raggio: SETH.raggio, danno: SETH.passo.danno, attraversa: false, pesante: true, comportamento: 'stanze' },
+  // i nemici nuovi del Mondo 1 (4/12): sempre in fondo, così i numeri dei tipi di prima non cambiano (salvataggi)
+  { id: 'portabara', sprite: NEMICI_MONDO1.portabara.sprite, raggio: NEMICI_MONDO1.portabara.raggio, danno: NEMICI_MONDO1.portabara.carica.danno, attraversa: false, pesante: true, comportamento: 'stanze' },
+  { id: 'spargicenere', sprite: NEMICI_MONDO1.spargicenere.sprite, raggio: NEMICI_MONDO1.spargicenere.raggio, danno: NEMICI_MONDO1.spargicenere.cerchi.danno, attraversa: false, pesante: false, comportamento: 'stanze' },
+  { id: 'prefica', sprite: NEMICI_MONDO1.prefica.sprite, raggio: NEMICI_MONDO1.prefica.raggio, danno: NEMICI_MONDO1.prefica.contatto[1], attraversa: false, pesante: false, comportamento: 'stanze' },
 ] as const;
 
 /**
@@ -308,11 +316,13 @@ export const PERCORSO = {
   // ondate; la prima riga 3+1 e 3+1, le altre di Claude, da rivedere). L'ondata dopo arriva quando sono passati
   // «intervallo» secondi dalla precedente, anche se ci sono ancora nemici; se prima restano al massimo «restanti» nemici,
   // arriva subito
+  // Dal 4/12 le ondate mescolano i nemici nuovi del Mondo 1 (Claude, da rivedere): la Spargicenere arriva già a 1 porta,
+  // il Portabara e la Prefica da 2 porte; più nemici diversi, non più nemici (le ondate restano di 4–8)
   ondate: [
-    [{ ricaduti: 3, cantori: 1 }, { ricaduti: 3, cantori: 1 }],
-    [{ ricaduti: 3, cantori: 1 }, { ricaduti: 3, cantori: 2 }, { ricaduti: 4, cantori: 2 }],
-    [{ ricaduti: 4, cantori: 2 }, { ricaduti: 4, cantori: 2 }, { ricaduti: 5, cantori: 3 }],
-  ],
+    [{ ricaduti: 3, cantori: 1 }, { ricaduti: 2, cantori: 1, spargicenere: 1 }],
+    [{ ricaduti: 3, cantori: 1 }, { ricaduti: 2, cantori: 1, portabara: 1, spargicenere: 1 }, { ricaduti: 3, cantori: 1, spargicenere: 1, prefiche: 1 }],
+    [{ ricaduti: 3, cantori: 1, portabara: 1 }, { ricaduti: 2, cantori: 2, spargicenere: 1, prefiche: 1 }, { ricaduti: 3, cantori: 2, portabara: 1, spargicenere: 1, prefiche: 1 }],
+  ] as readonly (readonly Ondata[])[],
   intervallo: 8, // 8 dal 13/11 sera (Edoardo: quasi ogni ondata finiva entro i 10 s)
   restanti: 0,
   capoLontano: 120, // il Campanaro compare al centro dell'arena, se il personaggio non è più vicino di così (Claude, 18/11)

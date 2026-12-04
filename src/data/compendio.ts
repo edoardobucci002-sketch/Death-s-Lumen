@@ -91,6 +91,9 @@ export const NEMICI_TESTI = {
   ricaduto: 'Cammina dritto e lento verso di te. Da vicino si ferma, a terra compare uno spicchio rosso e poi graffia. Battuto resta a terra un momento: a volte si rialza.',
   cantore: 'Resta lontano. Si ferma, a terra compare una linea arancione verso di te, poi lancia un grumo di Lumen spento che ti insegue e lascia una pozza di cera.',
   campanaro: 'Il custode della cripta, con la sua campana. Fa vibrare il terreno intorno a sé, carica in linea retta e, sotto metà salute, chiama i Ricaduti. Battuto, ti dà la chiave della porta del capo.',
+  portabara: 'Porta una bara sopra la testa. Da lontano si ferma, a terra compare una striscia rossa fino al muro e poi ci corre sopra con la bara in avanti. Se sbatte contro il muro o un\'urna resta stordito.',
+  spargicenere: 'Una vecchia curva sulla sua urna di braci. Resta lontana, pesca la cenere e la lancia ad arco: dove cadrà compaiono cerchi arancioni sulla tua strada, e dove è caduta brucia ancora un poco.',
+  prefica: 'Piange velata e non attacca. Lega un altro nemico con un filo di luce viola: finché lei vive lui prende metà danno. Si nasconde dietro di lui.',
   seth: 'Il capo del Mondo 1, in fondo alla cripta. Falcia davanti a sé, lancia falci spettrali e appare sotto i tuoi piedi. Battuto, il Mondo è completato.',
 } as const;
 

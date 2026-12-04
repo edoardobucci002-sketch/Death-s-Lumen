@@ -436,7 +436,8 @@ export abstract class ArsenaleColpo {
     const o = this.orda;
     if (o.fuoriSchermo(j)) return; // prova «schermo»
     // Voto della Terra (Becchino): più danno ai nemici fermi
-    const danno = this.danno(base) * (this.votoFermi && o.fermoOra(j) ? 1 + NUMERI_VOTI.dannoFermi : 1) * (this.moltBersaglio ? this.moltBersaglio(j) : 1);
+    const danno = this.danno(base) * (this.votoFermi && o.fermoOra(j) ? 1 + NUMERI_VOTI.dannoFermi : 1) * (this.moltBersaglio ? this.moltBersaglio(j) : 1)
+      * (o.velo ? 1 - o.velo[j] : 1); // il velo della Prefica (gioco a stanze, 4/12)
     this.dannoFonti[this.fonte] += danno;
     if (o.interrato(j)) this.dannoFonti[F.interramento] += danno * o.piuInterrato(j); // la parte in più dell'Interramento
     const viva = o.salute[j] > 0;

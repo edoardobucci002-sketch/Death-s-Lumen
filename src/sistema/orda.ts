@@ -36,6 +36,9 @@ export const ID_RICADUTO = TIPI.findIndex((t) => t.id === 'ricaduto');
 export const ID_CANTORE = TIPI.findIndex((t) => t.id === 'cantore');
 export const ID_CAMPANARO = TIPI.findIndex((t) => t.id === 'campanaro');
 export const ID_SETH = TIPI.findIndex((t) => t.id === 'seth');
+export const ID_PORTABARA = TIPI.findIndex((t) => t.id === 'portabara');
+export const ID_SPARGICENERE = TIPI.findIndex((t) => t.id === 'spargicenere');
+export const ID_PREFICA = TIPI.findIndex((t) => t.id === 'prefica');
 /**
  * Il tipo t è Seth: quello del survivor (il Mietitore) o il Boss del gioco a stanze (18/11). Tutti e due resistono agli
  * stati come nel survivor (maledizione al 10%, fermo, rallentamento e attrazione ridotti; Eclissi al doppio del colpo).
@@ -81,6 +84,8 @@ export class Orda {
   readonly salute = new Float32Array(CAPIENZA);
   readonly saluteMassima = new Float32Array(CAPIENZA);
   readonly elite = new Uint8Array(CAPIENZA);
+  /** Gioco a stanze (4/12): la parte di danno che il velo della Prefica toglie a ogni nemico (0 = niente velo). Lo scrive nemici-stanza. */
+  velo: Float32Array | null = null;
   readonly anello = new Uint8Array(CAPIENZA); // nato in un'orda ad anello: pesante come quelli delle formazioni
   readonly tipo = new Uint8Array(CAPIENZA);
   readonly id = new Uint32Array(CAPIENZA); // numero unico di ogni nemico nato, anche se cambia posto
@@ -575,7 +580,7 @@ export class Orda {
     if (this.sMaledetto[i] > 0) {
       this.sMaledetto[i] -= dt;
       const f = comeSeth(this.tipo[i]) ? STATI.mietitore.maledetto : this.elite[i] ? STATI.elite.maledetto : 1;
-      const via = this.saluteMassima[i] * this.forza(OMBRA) * f * dt;
+      const via = this.saluteMassima[i] * this.forza(OMBRA) * f * dt * (this.velo ? 1 - this.velo[i] : 1);
       this.dannoMaledizione += Math.min(via, Math.max(0, this.salute[i])); // per la simulazione: solo la salute tolta davvero
       if (this.salute[i] > 0 && this.salute[i] <= via) this.uccisore[i] = UCCISO_MALEDIZIONE;
       this.salute[i] -= via;

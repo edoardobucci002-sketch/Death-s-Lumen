@@ -83,7 +83,7 @@ import { BAGLIORE } from '../data/sopravvivenza';
 import { BarraCapo } from '../sistema/barra-capo';
 import { CAMPANARO } from '../data/campanaro';
 import { SETH } from '../data/seth';
-import { ID_SETH } from '../sistema/orda';
+import { ID_PORTABARA, ID_PREFICA, ID_SETH, ID_SPARGICENERE } from '../sistema/orda';
 import { ROMPIBILI_STANZE } from '../data/rompibili';
 import { MAPPA, MINIMAPPA, STANZE_SPECIALI } from '../data/mappa';
 import { disegnaMinimappa } from '../sistema/minimappa';
@@ -759,6 +759,13 @@ export class Stanze extends Phaser.Scene {
       registra('nemico-ricaduto');
       registra('nemico-cantore');
       registra('meccanica-avvisi');
+      // i nemici nuovi del Mondo 1 (4/12): solo quando sono comparsi davvero
+      const o = this.nemici.orda;
+      for (let i = 0; i < o.numero; i++) {
+        if (o.tipo[i] === ID_PORTABARA) registra('nemico-portabara');
+        else if (o.tipo[i] === ID_SPARGICENERE) registra('nemico-spargicenere');
+        else if (o.tipo[i] === ID_PREFICA) registra('nemico-prefica');
+      }
     }
     const tipo = this.percorso.qui.tipo;
     if (tipo === 'campanaro') registra('capo-campanaro');
@@ -1493,6 +1500,7 @@ export class Stanze extends Phaser.Scene {
       arsenale: fotografa(this.arsenale, ['possedute']),
       nemici: fotografa(this.nemici, [], scalari(this.nemici)), // all'ingresso la stanza è vuota: bastano contatori e caso
       orda: fotografa(this.nemici.orda, [], scalari(this.nemici.orda)),
+      mondo1: fotografa(this.nemici.mondo1, [], scalari(this.nemici.mondo1)), // Portabara, Spargicenere, Prefica (4/12)
       rompibili: fotografa(this.rompibili),
       doni: fotografa(this.doni, ['carte']),
       fiaschetta: fotografa(this.fiaschetta),
@@ -1522,6 +1530,7 @@ export class Stanze extends Phaser.Scene {
     for (const p of this.arsenale.possedute) p.unita = this.arsenale.unita(p.arma); // le Unioni (19/11): si salvano in arsenale.unite
     ripristina(this.nemici, S.nemici);
     ripristina(this.nemici.orda, S.orda);
+    if (S.mondo1) ripristina(this.nemici.mondo1, S.mondo1); // le Veglie salvate prima del 4/12 non lo hanno
     ripristina(this.rompibili, S.rompibili);
     ripristina(this.doni, S.doni);
     ripristina(this.fiaschetta, S.fiaschetta);

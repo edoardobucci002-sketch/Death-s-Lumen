@@ -26,7 +26,10 @@ import { MISURA, areaCamminabile } from './stanza';
 import type { Caso } from './caso';
 import type { Impatto } from './impatto';
 import { suona } from './audio';
-import { CAPIENZA, ID_CAMPANARO, ID_CANTORE, ID_RICADUTO, ID_SETH, Orda } from './orda';
+import { CAPIENZA, ID_CAMPANARO, ID_CANTORE, ID_PORTABARA, ID_PREFICA, ID_RICADUTO, ID_SETH, ID_SPARGICENERE, Orda } from './orda';
+import { NemiciMondo1, STATO_MONDO1 } from './nemici-mondo1';
+import { NEMICI_MONDO1 } from '../data/nemici-mondo1';
+import type { Ondata } from '../data/stanze';
 import { Campanaro } from './campanaro';
 import { CAMPANARO } from '../data/campanaro';
 import { Seth } from './seth';
@@ -34,7 +37,7 @@ import { SETH } from '../data/seth';
 import { Minacce } from './minacce';
 import { NUMERI_UNIONI_STANZE } from '../data/unioni-stanze';
 
-export const TIPI_STANZA = ['ricaduto', 'cantore'] as const;
+export const TIPI_STANZA = ['ricaduto', 'cantore', 'portabara', 'spargicenere', 'prefica'] as const;
 export type TipoStanza = (typeof TIPI_STANZA)[number];
 
 /** Cosa sta facendo un nemico. */
@@ -54,6 +57,17 @@ const P = NEMICI_STANZA.pozza;
 const R = NEMICI_STANZA.ricaduto;
 const C = NEMICI_STANZA.cantore;
 const colore = (h: string): number => parseInt(h.slice(1), 16);
+// i nemici che nascono dalle ondate, nell'ordine di TIPI_STANZA: tipo della Orda, sprite e salute (i capi a parte)
+const N1 = NEMICI_MONDO1;
+const ID_DI = [ID_RICADUTO, ID_CANTORE, ID_PORTABARA, ID_SPARGICENERE, ID_PREFICA];
+const SALUTE_DI = [R.salute, C.salute, N1.portabara.salute, N1.spargicenere.salute, N1.prefica.salute];
+const SPRITE_DI = [R.sprite, C.sprite, N1.portabara.sprite, N1.spargicenere.sprite, N1.prefica.sprite];
+// i codici delle comparse: 0–4 i nemici delle ondate (indice in TIPI_STANZA), poi i capi
+const K_CAMPANARO = 10, K_SETH = 11;
+/** L'indice in TIPI_STANZA del tipo della Orda t (−1 per i capi). */
+const kDi = (t: number): number => ID_DI.indexOf(t);
+/** La salute di partenza di un nemico delle ondate (senza élite). */
+export const saluteDi = (t: TipoStanza): number => SALUTE_DI[TIPI_STANZA.indexOf(t)];
 
 export class NemiciStanza {
   /** La Orda che tiene i nemici: la usano anche le armi automatiche. */
@@ -145,6 +159,8 @@ export class NemiciStanza {
   private pausaPolvere = new Float32Array(CAPIENZA); // secondi in cui la polvere non può accecare di nuovo quel nemico
   /** Il Campanaro, mini-boss del Mondo 1 (17/11): una sola istanza, in campo quando la Orda ha un nemico del suo tipo. */
   readonly capo = new Campanaro();
+  /** Portabara, Spargicenere e Prefica (4/12): il loro modo di muoversi e di attaccare, e i cerchi di cenere. */
+  readonly mondo1: NemiciMondo1;
   /** Il Campanaro battuto (per il percorso, il LAB e le prove). */
   capiBattuti = 0;
   /** Seth, Boss del Mondo 1 (18/11): una sola istanza, in campo quando la Orda ha un nemico del suo tipo. */
@@ -183,9 +199,10 @@ export class NemiciStanza {
     this.orda.registraCampi(this.stato, this.tempo, this.dirX, this.dirY, this.ricarica, this.rinato, this.dentro, this.colpo,
       this.quieteLanterna, this.quieteAbilita, this.fermo, this.schiaccia, this.verso, this.bianco, this.rialza, this.risorge, this.cieco, this.braceT);
     // «special» del Ricaduto: steso a terra con la crepa che pulsa, il segno che si rialzerà
-    for (const sprite of [R.sprite, C.sprite]) {
+    for (const sprite of SPRITE_DI) {
       this.mosse.push({ attacco: mossa(scena, `${sprite}:attack`), morte: mossa(scena, `${sprite}:death`), rinascita: mossa(scena, `${sprite}:special`) });
     }
+    this.mondo1 = new NemiciMondo1(this, effetti);
     // il grumo: un tondo pieno di Lumen spento con il bordo scuro, disegnato una volta
     const r = C.grumo.raggio, chiave = 'stanze-grumo';
     if (!scena.textures.exists(chiave)) {
@@ -234,7 +251,7 @@ export class NemiciStanza {
   aggiungi(t: TipoStanza, x: number, y: number, comparsa: number = ONDATA.comparsa): boolean {
     if (this.vivi() >= ONDATA.massimo) return false;
     const a = areaCamminabile(), px = Phaser.Math.Clamp(x, a.x0, a.x1), py = Phaser.Math.Clamp(y, a.y0, a.y1);
-    const k = t === 'ricaduto' ? 0 : 1;
+    const k = TIPI_STANZA.indexOf(t);
     if (comparsa > 0) {
       const c = this.comparse++;
       this.cTipo[c] = k;
@@ -248,7 +265,7 @@ export class NemiciStanza {
   /** Il Campanaro (mini-boss) in (x, y), con il suo segno a terra più lungo. */
   aggiungiCampanaro(x: number, y: number, comparsa: number = CAMPANARO.comparsa): void {
     const a = areaCamminabile(), c = this.comparse++;
-    this.cTipo[c] = 2;
+    this.cTipo[c] = K_CAMPANARO;
     this.cX[c] = Phaser.Math.Clamp(x, a.x0, a.x1);
     this.cY[c] = Phaser.Math.Clamp(y, a.y0, a.y1);
     this.cTempo[c] = comparsa;
@@ -257,7 +274,7 @@ export class NemiciStanza {
   /** Seth (Boss) in (x, y), con il suo segno a terra. */
   aggiungiSeth(x: number, y: number, comparsa: number = SETH.comparsa): void {
     const a = areaCamminabile(), c = this.comparse++;
-    this.cTipo[c] = 3;
+    this.cTipo[c] = K_SETH;
     this.cX[c] = Phaser.Math.Clamp(x, a.x0, a.x1);
     this.cY[c] = Phaser.Math.Clamp(y, a.y0, a.y1);
     this.cTempo[c] = comparsa;
@@ -275,13 +292,14 @@ export class NemiciStanza {
     return t === ID_CAMPANARO || t === ID_SETH;
   }
 
-  /** Il nemico entra davvero nella Orda (k: 0 Ricaduto, 1 Cantore, 2 Campanaro, 3 Seth). */
+  /** Il nemico entra davvero nella Orda (k: l'indice in TIPI_STANZA, oppure K_CAMPANARO o K_SETH). */
   private nasce(k: number, x: number, y: number): void {
-    const i = this.orda.nasciStanza(k === 0 ? ID_RICADUTO : k === 1 ? ID_CANTORE : k === 2 ? ID_CAMPANARO : ID_SETH, x, y,
-      k === 0 ? R.salute : k === 1 ? C.salute : k === 2 ? CAMPANARO.salute : SETH.salute);
-    if (k === 2) this.capo.nasce();
-    if (k === 3) this.seth.nasce();
-    if (k < 2 && this.saluteElite > 0) {
+    const capo = k === K_CAMPANARO || k === K_SETH;
+    const i = this.orda.nasciStanza(k === K_CAMPANARO ? ID_CAMPANARO : k === K_SETH ? ID_SETH : ID_DI[k], x, y,
+      k === K_CAMPANARO ? CAMPANARO.salute : k === K_SETH ? SETH.salute : SALUTE_DI[k]);
+    if (k === K_CAMPANARO) this.capo.nasce();
+    if (k === K_SETH) this.seth.nasce();
+    if (!capo && this.saluteElite > 0) {
       // il nemico d'élite (4/12): più salute, più pesante, l'anello d'oro ai piedi
       this.orda.elite[i] = 1;
       this.orda.salute[i] = this.orda.saluteMassima[i] *= this.saluteElite;
@@ -295,10 +313,11 @@ export class NemiciStanza {
     this.dirX[i] = 1;
     this.dirY[i] = 0;
     this.dentro[i] = Infinity;
+    this.mondo1.nasce(i);
   }
 
-  /** Un'ondata: «ricaduti» e «cantori» in punti a caso della stanza, lontani almeno ONDATA.distanzaMinima da (px, py). */
-  ondata(px: number, py: number, ricaduti: number = ONDATA.ricaduti, cantori: number = ONDATA.cantori): void {
+  /** Un'ondata: i nemici di «o» in punti a caso della stanza, lontani almeno ONDATA.distanzaMinima da (px, py). */
+  ondata(px: number, py: number, o: Ondata = ONDATA): void {
     const a = areaCamminabile();
     const metti = (t: TipoStanza): void => {
       let x = 0, y = 0;
@@ -309,8 +328,11 @@ export class NemiciStanza {
       }
       this.aggiungi(t, x, y);
     };
-    for (let k = 0; k < ricaduti; k++) metti('ricaduto');
-    for (let k = 0; k < cantori; k++) metti('cantore');
+    for (let k = 0; k < o.ricaduti; k++) metti('ricaduto');
+    for (let k = 0; k < o.cantori; k++) metti('cantore');
+    for (let k = 0; k < (o.portabara ?? 0); k++) metti('portabara');
+    for (let k = 0; k < (o.spargicenere ?? 0); k++) metti('spargicenere');
+    for (let k = 0; k < (o.prefiche ?? 0); k++) metti('prefica');
   }
 
   /** Nemici ancora da battere: in campo (anche a terra in attesa di rialzarsi) e in arrivo. */
@@ -325,6 +347,7 @@ export class NemiciStanza {
     this.pozze = 0;
     this.finisciTutti = false;
     this.seth.svuota();
+    this.mondo1.svuota();
   }
 
   /**
@@ -344,6 +367,7 @@ export class NemiciStanza {
     }
     const o = this.orda;
     o.aggiornaStanza(dt, px, py, mezzaL, mezzaA, this.fermi);
+    this.mondo1.inizia(dt, px, py);
     this.polvere(dt, px, py);
     let danno = 0, dCapo = 0;
     for (let i = o.numero - 1; i >= 0; i--) {
@@ -396,7 +420,7 @@ export class NemiciStanza {
       }
       // salute finita (Lanterna, Echi, maledizione, reazioni): il Ricaduto va a terra, il Cantore sparisce
       if (o.salute[i] <= 0 && this.stato[i] !== STATO.aTerra) {
-        const morte = this.mosse[ricaduto ? 0 : 1].morte;
+        const morte = this.mosse[kDi(o.tipo[i])].morte;
         if (ricaduto) this.aTerra(i);
         else if (morte) {
           // il Cantore fa la sua animazione a terra, intoccabile, e poi sparisce (non si rialza)
@@ -437,6 +461,13 @@ export class NemiciStanza {
       const passo = dt * o.fattoreVelocita(i, false) * (dentroCerchio ? 1 - this.cerchioLento : 1);
       const dx = px - o.x[i], dy = py - o.y[i], d = Math.hypot(dx, dy) || 1;
       const st = this.stato[i];
+      if (NemiciMondo1.nuovo(o.tipo[i])) {
+        // Portabara, Spargicenere e Prefica: il loro cervello è in nemici-mondo1.ts
+        danno = Math.max(danno, this.mondo1.passo(i, dt, passo, px, py, dx, dy, d));
+        if (this.stato[i] === STATO.cammina && Math.abs(dx) > 1) this.verso[i] = dx < 0 ? 1 : 0;
+        else if (this.stato[i] === STATO_MONDO1.corsa) this.verso[i] = this.dirX[i] < 0 ? 1 : 0;
+        continue;
+      }
       if (st === STATO.recupero) {
         if ((this.tempo[i] -= dt) <= 0) this.stato[i] = STATO.cammina;
       } else if (st === STATO.avviso) {
@@ -505,7 +536,8 @@ export class NemiciStanza {
       const r = o.raggio[i] + this.corpo, ex = o.x[i] - px, ey = o.y[i] - py;
       if (ex * ex + ey * ey >= r * r) continue;
       const t = o.tipo[i];
-      const a = t === ID_CAMPANARO ? CAMPANARO.contatto : t === ID_SETH ? SETH.contatto : t === ID_RICADUTO ? R.contatto : C.contatto;
+      const a = t === ID_CAMPANARO ? CAMPANARO.contatto : t === ID_SETH ? SETH.contatto : t === ID_RICADUTO ? R.contatto : t === ID_CANTORE ? C.contatto
+        : t === ID_PORTABARA ? N1.portabara.contatto : t === ID_SPARGICENERE ? N1.spargicenere.contatto : N1.prefica.contatto;
       if (!arco || a[1] > arco[1]) {
         arco = a;
         arcoCapo = t === ID_CAMPANARO || t === ID_SETH;
@@ -518,6 +550,7 @@ export class NemiciStanza {
     }
     dCapo = Math.max(dCapo, this.seth.proiettili(this, dt, px, py));
     danno = Math.max(danno, this.aggiornaGrumi(dt, px, py));
+    danno = Math.max(danno, this.mondo1.aggiornaCerchi(dt, px, py));
     this.daCapo = dCapo > 0 && dCapo >= danno;
     return Math.max(danno, dCapo);
   }
@@ -545,7 +578,7 @@ export class NemiciStanza {
     }
   }
 
-  private iniziaAvviso(i: number, dx: number, dy: number, durata: number): void {
+  iniziaAvviso(i: number, dx: number, dy: number, durata: number): void {
     // cieco (Lama di luce): sbaglia la mira, da una parte o dall'altra, e l'avviso a terra lo mostra
     if (this.cieco[i] > 0 && this.lama) {
       const a = Phaser.Math.DegToRad(this.lama.sviamento) * (this.caso.numero() < 0.5 ? -1 : 1), c = Math.cos(a), sn = Math.sin(a);
@@ -803,7 +836,7 @@ export class NemiciStanza {
    * Lama di luce: il nemico i, appena schivato, resta cieco per qualche secondo (i suoi prossimi attacchi sbagliano la mira).
    * Al potenziale la cecità passa anche ai nemici entro «raggio» px. Senza la Lama non fa niente.
    */
-  private accieca(i: number): void {
+  accieca(i: number): void {
     const L = this.lama;
     if (!L || !this.colpibile(i) || this.eCapo(i)) return;
     const o = this.orda;
@@ -894,6 +927,11 @@ export class NemiciStanza {
     if (!prima) this.cieco[i] = 4;
   }
 
+  /** Il nemico i guarda a sinistra? */
+  aSinistra(i: number): boolean {
+    return this.verso[i] === 1;
+  }
+
   /** Il nemico i è cieco? (per il disegno e le prove) */
   eCieco(i: number): boolean {
     return this.cieco[i] > 0;
@@ -903,9 +941,10 @@ export class NemiciStanza {
   interrompi(i: number): void {
     if (this.stato[i] !== STATO.avviso) return;
     const ricaduto = this.orda.tipo[i] === ID_RICADUTO;
+    if (NemiciMondo1.nuovo(this.orda.tipo[i])) this.mondo1.interrompi(i);
     this.stato[i] = STATO.recupero;
     this.tempo[i] = ricaduto ? R.recupero : C.recupero;
-    if (!ricaduto) this.ricarica[i] = C.ricarica;
+    if (this.orda.tipo[i] === ID_CANTORE) this.ricarica[i] = C.ricarica;
     this.interrotti++;
     this.impatto.scintille(this.orda.x[i], this.orda.y[i] - this.orda.altezza(i) / 2, 0, -1, IMPATTO.scintille.colpo);
   }
@@ -937,8 +976,8 @@ export class NemiciStanza {
   }
 
   /** Il fotogramma da mostrare per avviso, recupero, morte e rialzo (null: la camminata di sempre). */
-  private posa(i: number, st: number, ricaduto: boolean, M: { attacco: Mossa | null; morte: Mossa | null; rinascita: Mossa | null }): string | null {
-    const A = M.attacco, D = M.morte, P = M.rinascita;
+  private posa(i: number, st: number, k: number, M: { attacco: Mossa | null; morte: Mossa | null; rinascita: Mossa | null }): string | null {
+    const A = M.attacco, D = M.morte, P = M.rinascita, ricaduto = k === 0;
     // a terra il tempo scende da R.rinascita.attesa (Ricaduto) o dalla durata della morte (Cantore)
     if (st === STATO.aTerra && D) {
       const t = (ricaduto ? R.rinascita.attesa : D.totale) - this.tempo[i], steso = D.inizio[D.inizio.length - 1];
@@ -948,12 +987,31 @@ export class NemiciStanza {
     }
     if (this.rialza[i] > 0 && D) return D.a(this.rialza[i]); // al contrario: dal fondo verso l'inizio
     if (!A) return null;
+    if (k >= 2) return this.posaMondo1(i, st, k, A, P);
     const meta = Math.floor(A.fotogrammi.length / 2);
     if (st === STATO.avviso) {
       const durata = ricaduto ? R.avviso : C.avviso;
       return A.fotogrammi[Math.min(meta - 1, Math.floor((1 - this.tempo[i] / durata) * meta))];
     }
     if (st === STATO.recupero) return A.a(A.inizio[meta] + (ricaduto ? R.recupero : C.recupero) - this.tempo[i]);
+    return null;
+  }
+
+  /**
+   * Le pose dei nemici nuovi (4/12). Portabara: «attack» (abbassa la bara) stirato sull'avviso, «special» (la corsa) in
+   * cerchio durante la carica, l'ultima posa di «attack» da stordito. Spargicenere: «attack» intero nei primi istanti
+   * dell'avviso (pesca e lancia), poi resta sull'ultima posa. Prefica: «attack» (il gesto del filo) stirato sull'avviso.
+   */
+  private posaMondo1(i: number, st: number, k: number, A: Mossa, S: Mossa | null): string | null {
+    const n = A.fotogrammi.length;
+    if (st === STATO.avviso) {
+      const durata = this.mondo1.avviso(i), passato = durata - Math.max(0, this.tempo[i]);
+      const tutto = k === 3 ? NEMICI_MONDO1.spargicenere.lancio : durata; // la Spargicenere lancia all'inizio
+      return A.fotogrammi[Math.min(n - 1, Math.floor((passato / tutto) * n))];
+    }
+    if (st === STATO_MONDO1.corsa) return S ? S.fotogrammi[Math.floor(this.orologio * 10) % S.fotogrammi.length] : A.fotogrammi[n - 1];
+    if (st === STATO_MONDO1.stordito) return A.fotogrammi[n - 1];
+    if (st === STATO.recupero && k === 3) return A.fotogrammi[n - 1];
     return null;
   }
 
@@ -1001,11 +1059,11 @@ export class NemiciStanza {
         this.seth.disegna(t, this.sopraBuio, x, y, this.orologio);
         continue;
       }
-      const ricaduto = o.tipo[i] === ID_RICADUTO, M = this.mosse[ricaduto ? 0 : 1];
-      const posa = this.posa(i, st, ricaduto, M);
+      const kt = kDi(o.tipo[i]), M = this.mosse[kt], nuovo = kt >= 2;
+      const posa = this.posa(i, st, kt, M);
       if (posa) sp.anims.pause(), sp.setFrame(posa);
       let ox = 0, oy = 0;
-      if (st === STATO.avviso && !this.fermi[i] && !M.attacco) {
+      if ((st === STATO.avviso && !this.fermi[i] && !M.attacco) || st === STATO_MONDO1.stordito) {
         // l'avviso senza l'animazione «attack»: il nemico trema e si solleva un poco
         ox = Math.floor(this.orologio * 30) % 2 === 0 ? -1 : 1;
         oy = -2;
@@ -1016,15 +1074,18 @@ export class NemiciStanza {
         const r = Math.round(o.raggio[i] * 1.4);
         t.lineStyle(2, colore(ELITE_STANZE.colori.anello), 1).strokeEllipse(x, y, 2 * r, r);
       }
+      if (st === STATO_MONDO1.stordito) oy = 0;
+      this.mondo1.disegnaVelo(t, i, x, y);
       sp.setPosition(x + ox, y + oy).setFlipX(this.verso[i] === 1);
       sp.setAngle(steso ? (this.verso[i] ? 90 : -90) : 0);
       if (steso) sp.setTint(0x5a4a4a).setTintMode(Phaser.TintModes.MULTIPLY);
       else if (st === STATO.aTerra) sp.clearTint();
       else if (this.bianco[i] > 0 || o.inLampo(i)) sp.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-      else if (st === STATO.avviso && Math.floor(this.orologio * 12) % 2 === 0) sp.setTint(colore(o.tipo[i] === ID_RICADUTO ? col.bordo : col.linea)).setTintMode(Phaser.TintModes.ADD);
+      else if (st === STATO.avviso && Math.floor(this.orologio * 12) % 2 === 0) sp.setTint(colore(this.coloreAvviso(o.tipo[i]))).setTintMode(Phaser.TintModes.ADD);
       else if (this.cieco[i] > 0) sp.setTint(0x6f6f8f).setTintMode(Phaser.TintModes.MULTIPLY); // cieco: spento e bluastro
       else sp.clearTint();
-      if (st === STATO.avviso || this.colpo[i] > 0) this.disegnaAvviso(t, s, i, x, y);
+      if (nuovo) this.mondo1.disegna(t, s, i, x, y, this.orologio);
+      else if (st === STATO.avviso || this.colpo[i] > 0) this.disegnaAvviso(t, s, i, x, y);
       if (st !== STATO.aTerra && o.salute[i] < o.saluteMassima[i]) {
         const L = B.larghezza * 2, H = B.altezza * 2, bx = x - Math.floor(L / 2), by = y + B.distanza;
         const pieno = Math.round((B.larghezza - 2) * Math.max(0, o.salute[i] / o.saluteMassima[i])) * 2;
@@ -1084,6 +1145,14 @@ export class NemiciStanza {
       }
     }
     for (let k = this.grumi; k < MAX_GRUMI; k++) this.gSprite[k].setVisible(false);
+    this.mondo1.disegnaCerchi(t, s, this.orologio);
+  }
+
+  /** Il colore del lampo del nemico durante l'avviso: rosso da vicino, arancione da lontano, viola il gesto della Prefica. */
+  private coloreAvviso(t: number): string {
+    const col = NEMICI_STANZA.colori;
+    if (t === ID_RICADUTO || t === ID_PORTABARA) return col.bordo;
+    return t === ID_PREFICA ? NEMICI_MONDO1.colori.filo : col.linea;
   }
 
   /** Avviso a terra: lo spicchio del graffio che si riempie, o la linea del canto fino al muro. */

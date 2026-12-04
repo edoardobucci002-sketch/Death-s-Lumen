@@ -17,7 +17,7 @@
  * Rarità (17/11, src/data/rarita.ts): ogni carta tira prima il grado (Fioca, Chiara, Ardente) tra quelli che la stanza può
  * dare, poi un oggetto di quel grado. Le carte si estraggono con un generatore del caso con seme (riproducibili).
  */
-import { ONDATA, PERCORSO } from '../data/stanze';
+import { ONDATA, PERCORSO, type Ondata } from '../data/stanze';
 import { SETH } from '../data/seth';
 import { STANZE_SPECIALI } from '../data/mappa';
 import type { Arma } from '../data/armi';
@@ -109,7 +109,7 @@ export class Percorso {
   }
 
   /** Le ondate di questa stanza: secondo quante porte dista dall'ingresso (da 3 in su l'ultima riga). */
-  private get ondate(): readonly { ricaduti: number; cantori: number }[] {
+  private get ondate(): readonly Ondata[] {
     return PERCORSO.ondate[Math.min(PERCORSO.ondate.length, Math.max(1, this.qui.distanza)) - 1];
   }
 
@@ -119,7 +119,7 @@ export class Percorso {
   }
 
   /** L'ondata n della stanza: l'ultima in più delle stanze d'élite (4/12) è ELITE_STANZE.ondataInPiu. */
-  private ondataN(n: number): { ricaduti: number; cantori: number } {
+  private ondataN(n: number): Ondata {
     return n < this.ondate.length ? this.ondate[n] : ELITE_STANZE.ondataInPiu;
   }
 
@@ -173,7 +173,7 @@ export class Percorso {
         this.attesa -= dt;
         if (this.attesa <= 0 || (!prima && nemici.vivi() <= PERCORSO.restanti)) {
           const o = this.ondataN(this.ondata++);
-          nemici.ondata(px, py, o.ricaduti, o.cantori);
+          nemici.ondata(px, py, o);
           this.attesa = PERCORSO.intervallo;
         }
       } else if (nemici.vivi() === 0) {

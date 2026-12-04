@@ -15,17 +15,18 @@
  * visitare tutte le stanze per vederla piena. Tesoro e Sosta (18/11): andarci, usare l'oggetto. Unioni (19/11): rendere
  * pronta un'Unione (arma al 4 e dono al massimo: la carta esce alla stanza ripulita), unirla subito, rivedere la scoperta.
  */
+import { ELITE_STANZE } from '../data/ricompense';
 import { Ombre } from './ombre';
 import { cancellaVeglia, caricaVeglia } from './veglia-salvata';
 import type { IdGrado } from '../data/rarita';
-import { ABILITA_STANZA, NEMICI_STANZA, STANZA } from '../data/stanze';
+import { ABILITA_STANZA, STANZA } from '../data/stanze';
 import { ECHI_STANZE, LANTERNA_STANZE, POTENZIALI } from '../data/armi-stanze';
 import { AFFINITA_ARMI, type IdAffinita } from '../data/stati';
 import { ARTE_STANZA, DOPPIA_LAB, MISURA, areaCamminabile, creaStanza } from './stanza';
 import { FRAMMENTI, ROMPIBILI } from '../data/rompibili';
 import { MOSAICI, MOSAICI_STANZE } from '../data/mosaici';
 import type { IdDono } from '../data/doni';
-import { STATO, type TipoStanza } from './nemici-stanza';
+import { STATO, saluteDi, type TipoStanza } from './nemici-stanza';
 import { F } from './armi-colpo';
 import { BotStanze } from './bot-stanze';
 import type { Stanze } from '../scene/Stanze';
@@ -56,6 +57,7 @@ export class LabStanze {
     x: number; y: number; larghezza: number; altezza: number; fermo: boolean; colpi: number;
     salute: number; extra: number; sorsi: number; sorsiMassimi: number; saluteMassima: number; immortale: boolean; morto: boolean; grazia: number; schivate: number; ferite: number;
     nemici: number; pozze: number; uccisi: number; rinascite: number; ondate: number; ondateAutomatiche: boolean; rinascita: boolean | null;
+    cariche: number; storditi: number; lanci: number; cerchi: number; fili: number; velati: number; eliteLab: boolean;
     quiete: number; carica: number; caricaPiena: number; abilitaUsi: number; abilitaAttiva: number; fermoImpatto: boolean; ombre: boolean;
     doppia: boolean; lastre: string; stanza: number; indice: number; tipo: string; chiave: boolean; chiuse: number; latoMinimappa: string; distanza: number; ripulite: number; totale: number; fase: string; ricompensa: string; porte: string[]; echi: string[]; lanterna: number; doni: string[]; carteAperte: boolean; finita: boolean;
   } {
@@ -65,6 +67,8 @@ export class LabStanze {
       salute: Math.round(s.salute), extra: Math.round(s.extra), sorsi: s.fiaschetta.sorsi, sorsiMassimi: s.fiaschetta.massimo, saluteMassima: Math.round(s.saluteMassima), immortale: s.immortale, morto: s.morto,
       grazia: Math.max(0, s.grazia), schivate: s.schivatePerfette, ferite: s.ferite,
       nemici: n.vivi(), pozze: n.pozze, uccisi: n.uccisi, rinascite: n.rinascite, ondate: s.ondate, ondateAutomatiche: s.ondateAutomatiche, rinascita: n.rinascitaForzata,
+      cariche: n.mondo1.cariche, storditi: n.mondo1.storditi, lanci: n.mondo1.lanci, cerchi: n.mondo1.cerchi, fili: n.mondo1.fili,
+      velati: Array.prototype.filter.call(n.mondo1.velo.subarray(0, n.orda.numero), (v: number) => v > 0).length, eliteLab: n.saluteElite > 0,
       quiete: s.quiete, carica: s.abilita.carica, caricaPiena: ABILITA_STANZA.colpi, abilitaUsi: s.abilita.usi, abilitaAttiva: Math.max(0, s.abilita.attiva), fermoImpatto: n.fermoImpatto, ombre: Ombre.accese,
       stanza: s.percorso.stanza, indice: s.percorso.corrente, tipo: s.percorso.qui.tipo, chiave: s.percorso.chiave, chiuse: s.porte.chiuse.filter(Boolean).length, latoMinimappa: MINIMAPPA.lato, distanza: s.percorso.qui.distanza,
       ripulite: s.mappa.stanze.filter((x) => x.ripulita).length, totale: s.mappa.stanze.length,
@@ -462,7 +466,7 @@ export class LabStanze {
 
   /** Quanti colpi della Lanterna (al suo livello, senza doni né Grazia) battono di sicuro un nemico di quel tipo. */
   colpiPerBattere(tipo: TipoStanza): number {
-    return Math.ceil(NEMICI_STANZA[tipo].salute / LANTERNA_STANZE.livelli[this.s.percorso.livelloLanterna - 1].danno);
+    return Math.ceil(saluteDi(tipo) / LANTERNA_STANZE.livelli[this.s.percorso.livelloLanterna - 1].danno);
   }
 
   /** Sceglie la prima carta (prove automatiche). */
@@ -516,6 +520,22 @@ export class LabStanze {
     const l = Math.hypot(dx, dy);
     if (l < 1) { dx = 1; dy = 0; } else { dx /= l; dy /= l; }
     s.nemici.aggiungi(tipo, s.x + dx * distanza, s.y + dy * distanza, subito ? 0 : undefined);
+  }
+
+  /**
+   * Solo quel nemico (4/12): spegne le ondate e le carte, toglie tutti e fa comparire un nemico di quel tipo; per la
+   * Prefica anche un Ricaduto da proteggere (da sola non fa niente).
+   */
+  solo(tipo: TipoStanza): void {
+    this.s.ondateAutomatiche = false;
+    this.svuota();
+    this.nemico(tipo, tipo === 'portabara' ? 220 : tipo === 'spargicenere' ? 260 : 230);
+    if (tipo === 'prefica') this.nemico('ricaduto', 150);
+  }
+
+  /** I nemici che nascono d'ora in poi sono d'élite (o no), come in una stanza d'élite: per provare le versioni d'élite. */
+  nemiciElite(si: boolean): void {
+    this.s.nemici.saluteElite = si ? ELITE_STANZE.salute : 0;
   }
 
   /** Un nemico in un punto preciso (per le prove). */

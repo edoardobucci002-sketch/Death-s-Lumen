@@ -84,7 +84,7 @@ Il gioco a stanze nasce accanto al survivor e oggi si raggiunge **solo dal link 
 | Ricaduto | salute 60, velocità 60 px/s, corpo 16 px | da 4 a 5 colpi della Lanterna al livello 1, 3 o 4 in Grazia |
 | Graffio | avviso 0,5 s da 56 px; spicchio di 72 px e 110°; danno 15; fermo 0,7 s dopo | |
 | Rinascita | 20%, dopo 1,5 s a terra, con il 50% della salute | una volta sola |
-| Contatto | Ricaduto 3–7, Cantore 2–5 | danno a chi tocca il nemico, a caso nell'arco; Campanaro 11–15, Seth 11–19 (Edoardo, 20/11) |
+| Contatto | Ricaduto 3–7, Cantore 2–5 | danno a chi tocca il nemico, a caso nell'arco; Campanaro 11–15, Seth 11–19 (Edoardo, 20/11); Portabara 4–8, Spargicenere 2–4, Prefica 2–4 (4/12, *da rivedere*) |
 | Cantore | salute 35, velocità 75 px/s, corpo 15 px, tra 200 e 250 px | 2 o 3 colpi della Lanterna al livello 1 (salute decisa da Edoardo il 14/11) |
 | Avviso del canto | 0,8 s entro 360 px; primo canto dopo 1,2 s; ricarica 2,4 s | |
 | Grumo | velocità 210 px/s, raggio 9 px, danno 12; ti cerca per 1,4 s, al massimo 125°/s | *da rivedere* |
@@ -92,6 +92,31 @@ Il gioco a stanze nasce accanto al survivor e oggi si raggiunge **solo dal link 
 | Spinta | 10 px | non durante l'avviso |
 | Impatto | bianco 0,16 s; fermo 0,067 s (4 fotogrammi); schiacciamento 0,1 s; scintille 6, battuto 12 | scossa di 1 px; bianco e fermo *da rivedere* |
 | Ondata | 3 Ricaduti e 2 Cantori, a più di 240 px; segno 0,7 s; prima dopo 0,8 s | quella del pulsante «Ondata» del LAB |
+
+**I nemici nuovi del Mondo 1: Portabara, Spargicenere, Prefica** (4/12, scelti da Edoardo tra cinque proposte; `NEMICI_MONDO1` in `src/data/nemici-mondo1.ts`, `src/sistema/nemici-mondo1.ts`). Edoardo ha chiesto un **disegno iconico** per ognuno, perché nella prima versione Ricaduto e Cantore si somigliavano troppo: tre sagome e tre colori diversi da tutto il resto. Sprite: **bozze V1 del 4/12 fatte con PixelLab** (`NEMICI/<Nome>/<Nome>_V1.aseprite`, disegno di partenza in `BOZZE/`), da ridisegnare da Edoardo; tela 196 × 132 come Ricaduto e Cantore, piedi in basso al centro, guardano a destra. L'`idle` del Portabara e della Spargicenere è fatto dal codice (la parte alta scende di 1 pixel: il respiro), quello della Prefica è la sua camminata più lenta. Vivono nella Orda come Ricaduto e Cantore (Echi, stati e reazioni li toccano), e come loro sono intoccabili mentre fanno `death` e poi spariscono; lasciano 1 Lacrima (d'élite 2). Tutti i numeri sono di Claude, *da rivedere*.
+
+- **Il Portabara** (sagoma larga, una bara nera sopra la testa con le crepe di Lumen accese; avviso rosso, perché è corpo a corpo): cammina lento verso di te. Quando ha ricaricato e sei tra 60 e 340 px si ferma, abbassa la bara come un ariete (`attack`, stirato sull'avviso) e a terra compare una **striscia rossa** larga 44 px che va da lui fino al muro e si riempie in 0,8 s; la direzione è decisa all'inizio. Allo scadere **corre lungo la striscia** a 430 px/s (`special`: la corsa, in cerchio) per al massimo 520 px: chi tocca prende 20 (una volta per corsa). Se sbatte contro il muro o un'urna resta **stordito 1,4 s** (tre stelline sopra la testa: il momento di colpirlo); se si ferma da solo, 0,5 s. Poi 3 s prima della carica dopo. Uscire dalla striscia quando mancano al massimo 0,25 s è la schivata perfetta. **D'élite** fa subito una seconda carica verso dove sei, con l'avviso di 0,5 s.
+- **La Spargicenere** (piccola e tonda, curva su un'urna di braci grande quanto lei; avviso arancione, perché è a distanza): resta tra 220 e 300 px da te, lenta. Quando ha ricaricato e sei entro 440 px pesca la cenere dall'urna e la lancia (`attack`, nei primi 0,45 s): a terra compaiono **3 cerchi arancioni** di 30 px in fila **sulla tua strada**, a 62 px l'uno dall'altro (uno dove sei, uno davanti e uno dietro, nella direzione in cui cammini; se sei fermo, sulla retta tra lei e te), e si riempiono mentre la cenere vola ad arco. Allo scadere (1,1 s) la cenere cade: 14 a chi è dentro, poi **braci** per 1,5 s che fanno 5 a chi ci passa (con la Quiete del personaggio). Uscire da un cerchio all'ultimo istante è la schivata perfetta (una per caduta); si esce di lato rispetto alla fila. Da cieca lancia i cerchi davanti a sé, non su di te. **D'élite** lancia 5 cerchi.
+- **La Prefica** (alta e sottile, velata di viola fino a terra, con un cerchietto d'argento; non attacca, fa male solo il contatto): con un gesto di 0,7 s (`attack`, lampo viola) lega con un **filo di luce viola** il nemico libero più vicino entro 260 px (non i capi, non un'altra Prefica, non uno già legato). Finché lei è in piedi e il filo regge, il nemico legato ha un **anello viola ai piedi** e prende **metà danno** (anche la maledizione); il filo si spezza oltre 360 px o se il nemico cade, e dopo 1,5 s ne lancia un altro. Si tiene 80 px dietro il nemico legato, dalla parte opposta alla tua; senza nessuno da legare va verso il nemico libero più vicino, e se le vieni addosso scappa fino a 240 px. **D'élite** lega due nemici.
+- **Le ondate li mescolano** a Ricaduti e Cantori (tabella del percorso, sotto): più nemici diversi, non più nemici. La Spargicenere compare già a 1 porta dall'ingresso, Portabara e Prefica da 2 porte; l'ondata in più delle stanze d'élite ha anche un Portabara e una Prefica.
+- **Il bot** esce dalla striscia del Portabara (anche durante la corsa) e dai cerchi in arrivo dopo il suo tempo di reazione, e sta lontano dalle braci; la Prefica non la cerca apposta.
+- **Compendio e wiki**: una voce ciascuno (scoperta quando il nemico compare davvero in una stanza).
+- LAB → Stanze → «Nemici nuovi del Mondo 1»: «Solo il Portabara», «Solo la Spargicenere», «Solo la Prefica (con un Ricaduto)» (spengono le ondate e le carte, tolgono tutti e fanno comparire quel nemico), «Portabara vicino», «Spargicenere vicino», «Prefica vicino», «Nemici d'élite: sì/no» (per le versioni d'élite); numeri in LAB → Numeri → nemici-mondo1.
+
+| Valore dei nemici del Mondo 1 | Numero | Note |
+| --- | --- | --- |
+| Portabara | salute 110, velocità 50 px/s, corpo 20 px | da 7 a 9 colpi della Lanterna al livello 1 |
+| Carica | tra 60 e 340 px; avviso 0,8 s, striscia larga 44 px; corsa a 430 px/s, al massimo 520 px; danno 20 | la prima dopo 1,5 s, poi ogni 3 s |
+| Stordito | 1,4 s contro il muro o un'urna; 0,5 s se si ferma da solo | |
+| Portabara d'élite | seconda carica con avviso 0,5 s | |
+| Spargicenere | salute 45, velocità 45 px/s, corpo 15 px, tra 220 e 300 px | 3 o 4 colpi della Lanterna al livello 1 |
+| Cenere | 3 cerchi di 30 px a 62 px l'uno dall'altro; avviso 1,1 s, lancio nei primi 0,45 s; danno 14 | entro 440 px; il primo dopo 1,6 s, poi ogni 3,4 s |
+| Braci | 1,5 s, danno 5 | seguono la Quiete del personaggio |
+| Spargicenere d'élite | 5 cerchi | |
+| Prefica | salute 55, velocità 70 px/s, corpo 14 px | 4 colpi della Lanterna al livello 1 |
+| Filo | lega entro 260 px, si spezza oltre 360 px; gesto 0,7 s; il legato prende il 50% del danno | il primo dopo 0,8 s; 1,5 s dopo un filo spezzato |
+| Posto della Prefica | 80 px dietro il legato; da sola a 240 px da te | |
+| Prefica d'élite | 2 fili | |
 
 **L'abilità caricata colpendo** (passo 5, `ABILITA_STANZA` in `src/data/stanze.ts`, `src/sistema/abilita-stanza.ts`). Il Cerchio di luce del Lampionaio si carica **solo** con i colpi della Lanterna a segno (decisione del 12/11): piena dopo 8 colpi, e un colpo conta 1 anche se prende più nemici (decisione di Edoardo del 13/11). Mentre il cerchio è acceso non si carica.
 
@@ -135,7 +160,7 @@ Il gioco a stanze nasce accanto al survivor e oggi si raggiunge **solo dal link 
 | Ingresso | almeno 2 porte | vuoto, porte aperte; le stanze accanto danno gli Echi d'inizio |
 | Campanaro | a 0,5 della distanza del Boss | mai accanto all'ingresso né al Boss |
 | Ricompense | Luce 1, Sacro 1, Ombra 1, Terra 1, dono 1 | pesi: tutte con la stessa probabilità |
-| Ondate | a 1 porta dall'ingresso: 3 Ricaduti e 1 Cantore, poi 3 e 1; a 2 porte: 3 e 1, poi 3 e 2, poi 4 e 2; da 3 porte in su: 4 e 2, poi 4 e 2, poi 5 e 3 | ogni 8 s, o subito se la stanza si svuota |
+| Ondate | a 1 porta dall'ingresso: 3+1+0+0+0, poi 2+1+0+1+0; a 2 porte: 3+1+0+0+0, poi 2+1+1+1+0, poi 3+1+0+1+1; da 3 porte in su: 3+1+1+0+0, poi 2+2+0+1+1, poi 3+2+1+1+1 | Ricaduti + Cantori + Portabara + Spargicenere + Prefiche (dal 4/12 con i nemici nuovi, *da rivedere*); ogni 8 s, o subito se la stanza si svuota |
 | Carte | 2, dopo 0,5 s; verticali 146 × 238; pop in 0,24 s a 6 scatti, 0,1 s l'una dall'altra | effetto di comparsa a 12 fotogrammi al secondo; dal 16/11 la carta è un 9-slice: il gioco sceglie l'ingrandimento più grande a cui ci sta la carta più piccola (140 × 214) e poi la allarga per riempire lo spazio, fino a 210 × 320 e senza cambiarne troppo le proporzioni (`CARTA_STANZA.nove`, `minimo`, `massimo`; da rivedere) |
 | Build | al massimo 3 Echi e 6 doni | più la Lanterna |
 | Porte | larghe 64 px; entrando si compare 40 px dentro la stanza | una per ogni stanza accanto |
@@ -158,8 +183,8 @@ Il gioco a stanze nasce accanto al survivor e oggi si raggiunge **solo dal link 
 | Il Mondo 1 completo | Numero | Note |
 |---|---|---|
 | Reliquiario | 3 carte; 2 amuleti; potenziamento doppio di 2 giri da 3 carte; 1 dal Campanaro | |
-| Stanze d'élite | da 1 a 3 per Mondo, 25% per stanza adatta; nemici con salute ×1,6; ondata in più di 2 Ricaduti e 1 Cantore; 1 Reliquiario | il minimo di 1 è da rivedere |
-| Lacrime | Ricaduto e Cantore 1, nemico d'élite 2, Campanaro 20; volano da 55 px a 200 px al secondo | |
+| Stanze d'élite | da 1 a 3 per Mondo, 25% per stanza adatta; nemici con salute ×1,6; ondata in più di 2 Ricaduti e 1 Cantore, 1 Portabara e 1 Prefica; 1 Reliquiario | il minimo di 1 è da rivedere; Portabara e Prefica nell'ondata in più dal 4/12, *da rivedere* |
+| Lacrime | Ricaduto e Cantore 1, nemico d'élite 2, Campanaro 20; volano da 55 px a 200 px al secondo | Portabara, Spargicenere e Prefica come Ricaduto e Cantore (4/12) |
 | Rosario | 3 grani; in Peccato il danno subito ×2 | |
 
 | Voce della Sosta | Prezzo | Quante volte | Cosa fa |
