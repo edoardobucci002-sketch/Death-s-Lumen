@@ -30,6 +30,9 @@ Per la fetta verticale **non serve disegnare niente in anticipo**: ogni pezzo na
 | **5 icone dei doni dei mosaici** (24×24, `ICONE/<Nome>/Icona_<Nome>_V1.aseprite`): Fiamma custodita, Ultimo cero, Brace nel petto, Mano tesa, Corona incrinata | carte, pausa | oggi le carte di questi doni sono senza icona (solo il testo) |
 | **Effetto della Brace nel petto** (il Ricaduto a terra che brucia, raggio 40 px) e un segno per i **ceri accesi** (Ultimo cero) | gioco a stanze | brace: scintille dal codice; ceri: solo la scritta sopra la testa |
 | **Vetrate nella Cappella** (5 finestre, accese e spente) | Cappella | oggi un elenco di testo con le caselle della Cappella |
+| **Schermata del titolo** (4/12): **logo «DEATH'S LUMEN»** (oggi scritto in Tiny5 nel colore del personaggio, fino a 9 volte), **sfondo** (oggi una stanza doppia della cripta al buio con il Lampionaio fermo nella luce, a destra) e **pulsanti** (oggi rettangoli dal codice: il primo pieno arancione, gli altri scuri con il bordo arancione, almeno 44 punti) | titolo, pausa, fine, impostazioni | segnaposto dal codice (`src/scene/Titolo.ts`, `src/sistema/ui-stanze.ts`); il logo può essere un'immagine di qualsiasi misura: il gioco la ingrandisce a pixel interi fino al 42% della larghezza |
+| **«Ruota il telefono»**: piccolo disegno del telefono che gira (oggi 40 × 28 dal codice) | telefono in verticale, titolo e Veglia | segnaposto dal codice (`avvisoRuota` in `src/sistema/ui-stanze.ts`) |
+| **Riquadro dei suggerimenti** (tutorial della prima Veglia) | in alto al centro durante la prima Veglia | oggi un rettangolo scuro con il bordo arancione, titolo in Tiny5 e una riga in EB Garamond |
 
 ## Survivor
 
