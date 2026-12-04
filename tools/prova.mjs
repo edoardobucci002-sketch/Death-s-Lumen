@@ -3,7 +3,7 @@
 // La prima volta serve: npx playwright install chromium
 import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 
 // una porta libera: con una porta occupata da un vecchio server si proverebbe una build vecchia senza accorgersene
@@ -1751,7 +1751,8 @@ for (const [nome, disp] of [
         return { aperto, voci, prima, dopo, carte, riaperto };
       });
       if (!ne.aperto || ne.voci !== 5) errori.push(`il negozio della Sosta non si apre con le sue 5 voci (${ne.voci})`);
-      if (ne.prima - ne.dopo !== 50 || !ne.carte) errori.push(`il potenziamento della Sosta non toglie 50 Lacrime o non apre le carte (${ne.prima} › ${ne.dopo}, ${ne.carte} carte)`);
+      const prezzoPot = Number(/id: 'potenziamento'[^}]*prezzo: (\d+)/.exec(readFileSync(new URL('../src/data/ricompense.ts', import.meta.url), 'utf8'))?.[1]);
+      if (ne.prima - ne.dopo !== prezzoPot || !ne.carte) errori.push(`il potenziamento della Sosta non toglie ${prezzoPot} Lacrime o non apre le carte (${ne.prima} › ${ne.dopo}, ${ne.carte} carte)`);
       if (!ne.riaperto) errori.push('scelta la carta del potenziamento, il negozio non si riapre');
       const re = await pag.evaluate(async () => {
         const s = window.__dl.scene.getScene('Stanze');

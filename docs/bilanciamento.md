@@ -12,6 +12,19 @@ Le regole vincolanti del gioco a stanze sono **sospese** finché non ci sono il 
 
 ## Registro
 
+### 4/12 (sera) — Revisione del Mondo 1: Sosta più cara, Lacrime più lente, Patto di sangue più debole
+
+Decisi da Edoardo con l'artifact di revisione; i valori esatti sono di Claude, *da rivedere*:
+
+| Numero | Prima | Ora | Perché |
+|---|---|---|---|
+| Prezzi della Sosta (pane, sorso, rimescolata, potenziamento, Reliquiario) | 25 / 30 / 20 / 50 / 90 | 35 / 40 / 30 / 70 / 120 | Edoardo: «più alto»; circa +40%, con ~130 Lacrime a Mondo si fanno 2 acquisti invece di 3 |
+| Lacrime: distanza da cui volano | 70 px | 55 px | Edoardo: «più basso» |
+| Lacrime: velocità del volo | 260 px/s | 200 px/s | Edoardo: «più basso» |
+| Patto di sangue: cura a nemico battuto | 1,5 | 0,5 | Edoardo |
+
+**Simulazione** (`npm run sim-stanze -- 24`, bot senza Cappella): arriva al Boss in 6 Veglie su 24 e batte Seth in 1, come prima del ritocco; cade 16 volte al Campanaro, 5 da Seth, 2 prima. Raccoglie 130 Lacrime a Veglia e ne lascia 79 non spese; acquisti nella Sosta su 24 Veglie: 5 Reliquiari, 6 potenziamenti, 3 rimescolate, 2 sorsi, 1 pane. Tutte le differenze stanno nel rumore (±12 punti con questo campione).
+
 ### 4/12 — Il Mondo 1 completo: prima misura (numeri di Claude, *da rivedere*)
 
 Numeri nuovi, tutti in `src/data/ricompense.ts` e in `CERI_STANZE`, `PEGNO`, `CERA_STANZE` di `src/data/meta.ts` (valori nel GDD, «Il Mondo 1 completo» e «La Cappella delle stanze»). Perché questi valori: le Lacrime sono pensate per circa 130 a Mondo, cioè 2 o 3 acquisti nella Sosta; le stanze d'élite seguono la proposta (circa 25%, tetto 3); i nemici d'élite hanno +60% di salute perché la stanza dia un Reliquiario «guadagnato» senza diventare un muro; il budget dei Ceri parte da 5 punti (un Cero al 5, o cinque Ceri al primo livello).

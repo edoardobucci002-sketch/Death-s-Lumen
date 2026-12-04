@@ -28,7 +28,7 @@ import { AFFINITA_ARMI, type IdAffinita } from '../data/stati';
 import { GRADI, ORDINE_GRADI, type IdGrado } from '../data/rarita';
 import { LIVELLO_ARMA_UNIONE_STANZE, UNIONI_STANZE } from '../data/unioni-stanze';
 import { livelloDonoUnione, type Unione } from '../data/unioni';
-import { ELITE_STANZE, RELIQUIARIO_STANZE, ROSARIO_STANZE } from '../data/ricompense';
+import { AMULETI_ESCLUSIVI, ELITE_STANZE, RELIQUIARIO_STANZE, ROSARIO_STANZE } from '../data/ricompense';
 import { AMULETI, amuleto, type IdAmuleto } from '../data/rosario';
 import { Caso } from './caso';
 import type { MetaStanze } from './salvataggio';
@@ -65,6 +65,8 @@ export class Percorso {
   /** Il Rosario (4/12): gli amuleti trovati nei Reliquiari, e quelli spenti dalla pausa. */
   amuleti: IdAmuleto[] = [];
   amuletiSpenti: IdAmuleto[] = [];
+  /** Chi gioca la Veglia: gli amuleti esclusivi (AMULETI_ESCLUSIVI) escono solo per lui. */
+  personaggio = 'lampionaio';
   /** Il Pegno della Veglia (4/12): tra gli Echi d'inizio ce n'è sempre uno di questa affinità ('' = nessuno). */
   pegno = '';
   private pegnoDato = false;
@@ -366,7 +368,7 @@ export class Percorso {
     const R = RELIQUIARIO_STANZE, scelte: Dono[] = [];
     const u = this.cartaUnione();
     if (u) scelte.push(u);
-    const liberi = AMULETI.filter((a) => !this.amuleti.includes(a.id));
+    const liberi = AMULETI.filter((a) => !this.amuleti.includes(a.id) && (AMULETI_ESCLUSIVI[a.id] ?? this.personaggio) === this.personaggio);
     for (let k = 0; k < R.amuleti - (u ? 1 : 0) && liberi.length; k++) scelte.push({ tipo: 'amuleto', amuleto: liberi.splice(this.caso.intero(0, liberi.length - 1), 1)[0] });
     if (this.potenziabili().length) scelte.push({ tipo: 'potenziamento' });
     if (scelte.length < R.carte) {

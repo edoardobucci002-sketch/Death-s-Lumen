@@ -42,8 +42,8 @@ export const LACRIME = {
   cantore: 1,
   elite: 2, // un nemico d'élite ne lascia tante
   campanaro: 20,
-  raccolta: 70, // px: più vicine di così volano verso di te (Cero del raccolto: +10% per livello)
-  volo: 260, // px al secondo
+  raccolta: 55, // px (era 70: Edoardo, 4/12, «più basso»; da rivedere): più vicine di così volano verso di te (Cero del raccolto: +10% per livello)
+  volo: 200, // px al secondo (era 260: Edoardo, 4/12, «più basso»; da rivedere)
   colore: { corpo: '#9fd8f0', luce: '#e8f8ff', bordo: '#1c3a52' },
 } as const;
 
@@ -58,14 +58,15 @@ export interface VoceSosta {
 
 /**
  * Il negozio della Sosta (proposta: «pane, fiaschetta, rimescolate, potenziamenti con le Lacrime»): l'altare accanto
- * alla fonte. La fonte riempie la fiaschetta gratis come prima. Prezzi pensati per circa 130 Lacrime a Mondo: 2 o 3 acquisti.
+ * alla fonte. La fonte riempie la fiaschetta gratis come prima. Prezzi pensati per circa 130 Lacrime a Mondo: 2 acquisti, 3 se sono piccoli
+ * (alzati di circa il 40% il 4/12, Edoardo: «più alto»; da rivedere).
  */
 export const SOSTA: VoceSosta[] = [
-  { id: 'pane', nome: 'Pane e vino', prezzo: 25, testo: 'Recuperi il 40% della salute.', quante: 2 },
-  { id: 'sorso', nome: 'Sorso in più', prezzo: 30, testo: '+1 sorso massimo della fiaschetta, pieno.', quante: 1 },
-  { id: 'rimescolata', nome: 'Rimescolata', prezzo: 20, testo: '+1 rimescolata: cambia le carte di una scelta.', quante: 2 },
-  { id: 'potenziamento', nome: 'Potenziamento', prezzo: 50, testo: '+1 livello a un\'arma o a un dono che hai.', quante: 2 },
-  { id: 'reliquiario', nome: 'Reliquiario', prezzo: 90, testo: 'Apri un Reliquiario: Unione, amuleti, potenziamento doppio.', quante: 1 },
+  { id: 'pane', nome: 'Pane e vino', prezzo: 35, testo: 'Recuperi il 40% della salute.', quante: 2 },
+  { id: 'sorso', nome: 'Sorso in più', prezzo: 40, testo: '+1 sorso massimo della fiaschetta, pieno.', quante: 1 },
+  { id: 'rimescolata', nome: 'Rimescolata', prezzo: 30, testo: '+1 rimescolata: cambia le carte di una scelta.', quante: 2 },
+  { id: 'potenziamento', nome: 'Potenziamento', prezzo: 70, testo: '+1 livello a un\'arma o a un dono che hai.', quante: 2 },
+  { id: 'reliquiario', nome: 'Reliquiario', prezzo: 120, testo: 'Apri un Reliquiario: Unione, amuleti, potenziamento doppio.', quante: 1 },
 ];
 export const SOSTA_NUMERI = {
   pane: 0.4, // parte della salute massima che cura il pane
@@ -97,8 +98,12 @@ export const AMULETI_STANZE_NUMERI = {
   ceriGemelli: { durata: 0.6, colpi: 2 }, // il Cerchio di luce dura +60%, ma servono 2 colpi in più per caricarlo
   lucciola: { luce: 0.2, raggio: 90, pausa: 3 }, // ogni 3 s abbaglia chi è entro 90 px
   ossaDelite: { reliquiari: 2, salute: 0.4 },
-  pattoDiSangue: { cura: 1.5 }, // salute per ogni nemico battuto
+  pattoDiSangue: { cura: 0.5 }, // salute per ogni nemico battuto (era 1,5: Edoardo, 4/12)
 } as const;
+/** Amuleti esclusivi di un personaggio (Edoardo, 4/12): nei Reliquiari degli altri non escono. */
+export const AMULETI_ESCLUSIVI: Partial<Record<IdAmuleto, string>> = {
+  ceriGemelli: 'lampionaio', // il Cerchio di luce è la sua abilità
+};
 const A = AMULETI_STANZE_NUMERI;
 const pc = (v: number): string => `${Math.round(v * 100)}%`;
 export const AMULETI_STANZE: Record<IdAmuleto, AmuletoStanze> = {

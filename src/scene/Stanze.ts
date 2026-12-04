@@ -359,6 +359,7 @@ export class Stanze extends Phaser.Scene {
       fonte === FONTE.lanterna ? F.lanterna : fonte === FONTE.midollo ? F.lamaDiLuce : fonte === FONTE.brace ? F.brace : F.abilita);
     this.arsenale.moltBersaglio = (j) => this.moltBersaglio(j);
     this.percorso = new Percorso(this.arsenale, this.mappa, this.seme);
+    this.percorso.personaggio = this.pg.id;
     // la meta della Cappella (4/12): Ceri accesi entro il budget, Seconda candela, Pegno. Il bot gioca senza (?meta=max per provarla)
     this.percorso.meta = metaStanze(carica(), parametri.get('meta') ?? (this.bot ? '0' : null));
     this.percorso.pegno = this.percorso.meta.pegno;
@@ -662,7 +663,7 @@ export class Stanze extends Phaser.Scene {
       this.percorso.secondaCandelaUsata = true;
       this.salute = this.saluteMassima * SECONDA_CANDELA.salute;
       this.inQuiete = SECONDA_CANDELA.invulnerabilita;
-      this.avvisa('La Seconda candela');
+      this.avvisa('Ritorna... O, Lumen.');
       suona('alba');
       vibra('forte');
       return;
@@ -821,7 +822,7 @@ export class Stanze extends Phaser.Scene {
     r.hidden = p.amuleti.length === 0;
     if (r.hidden) return r.replaceChildren();
     const usati = p.graniUsati(), tot = ROSARIO_STANZE.grani;
-    const testa = this.scrittaPixel(`Rosario ${usati}/${tot}${p.peccato ? ' · Peccato' : ''}`, 'stanze-etichetta');
+    const testa = this.scrittaPixel(`Rosario: ${usati} grani di ${tot} occupati${p.peccato ? ' — Peccato' : ''}`, 'stanze-etichetta');
     const tasti = p.amuleti.map((id) => {
       const a = amuleto(id), acceso = p.ha(id);
       const b = tastoUi(`${a.nome} ${a.grani}`, () => {
