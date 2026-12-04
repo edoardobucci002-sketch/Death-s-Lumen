@@ -12,6 +12,15 @@ Le regole vincolanti del gioco a stanze sono **sospese** finché non ci sono il 
 
 ## Registro
 
+### 4/12 — Il Mondo 1 completo: prima misura (numeri di Claude, *da rivedere*)
+
+Numeri nuovi, tutti in `src/data/ricompense.ts` e in `CERI_STANZE`, `PEGNO`, `CERA_STANZE` di `src/data/meta.ts` (valori nel GDD, «Il Mondo 1 completo» e «La Cappella delle stanze»). Perché questi valori: le Lacrime sono pensate per circa 130 a Mondo, cioè 2 o 3 acquisti nella Sosta; le stanze d'élite seguono la proposta (circa 25%, tetto 3); i nemici d'élite hanno +60% di salute perché la stanza dia un Reliquiario «guadagnato» senza diventare un muro; il budget dei Ceri parte da 5 punti (un Cero al 5, o cinque Ceri al primo livello).
+
+- `npm run sim-stanze -- 24` (il bot gioca senza Cappella): **arrivati al Boss 6/24**, **Seth battuto 1/24** in 126 s. Cadute: Campanaro 16, Seth 5, stanze normali 2. Prima (22/11, 48 Veglie): Boss da 8 a 13 su 48, Seth da 6 a 9 su 48, Campanaro circa 34 su 48: le differenze stanno dentro il rumore (±12 punti con 24 Veglie), ma Seth battuto è al limite basso; da riguardare con 48 Veglie se le stanze d'élite risultano troppo dure a mano.
+- **Lacrime**: 130 raccolte in media a Veglia, 77 non spese (il bot arriva alla Sosta solo in 5 Veglie su 24). Nelle Veglie che ci arrivano compra: Reliquiario 7, potenziamento 8, sorso 4, rimescolata 3, pane 2. I prezzi tengono: nessuno compra tutto.
+- **Stanze d'élite ripulite**: 0,9 a Veglia; **amuleti** a fine Veglia 0,5 (il bot preferisce il potenziamento doppio all'amuleto: 2,8 contro 2,4).
+- `npm run sim-stanze -- 4 esplora`: con carte e porte a caso il bot prende anche Lanterna cieca, Cuore avido e Martire; nessun errore.
+
 ### 20/11 (sera) — Danno da contatto ad arco, deciso da Edoardo
 
 - **Contatto**: da un numero solo a un **arco**, come le armi. Ricaduto da 5 a **3–7**, Cantore da 5 a **2–5**, Campanaro da 10 a **11–15**, Seth da 10 a **11–19** (valori di Edoardo). La media resta quasi uguale per Ricaduto (5) e scende per il Cantore (3,5); per i capi sale (13 e 15).

@@ -144,6 +144,62 @@ Il gioco a stanze nasce accanto al survivor e oggi si raggiunge **solo dal link 
 | Tesoro | 3 carte di grado Chiara o Ardente; l'oggetto si usa arrivando a 16 px dal suo centro | cioè camminandoci sopra |
 | Minimappa | stanze di 9 × 5 px con 1 px tra l'una e l'altra; finestra di 5 × 5 stanze ingrandita 2 volte; nella pausa fino a 4 volte | da rivedere |
 
+**Il Mondo 1 completo: Reliquiario, stanze d'élite, Lacrime, Sosta, Rosario** (tappa del 4/12, dalla proposta del pivot «Ricompense»; `src/data/ricompense.ts`, `src/sistema/percorso.ts`, `src/sistema/sosta.ts`). Tutti i numeri sono di Claude, *da rivedere*.
+
+- **Il Reliquiario**: 3 carte. Un'**Unione** se è pronta, gli **amuleti del Rosario** che non hai ancora (2, oppure 1 se c'è l'Unione) e il **potenziamento doppio** (scegli due volte, tra 3 carte, un'arma o un dono che hai: sale di un livello). Se mancano amuleti, il resto sono carte rare come nel tesoro. Lo danno le **stanze d'élite** e il **Campanaro**, dopo le carte della stanza, e lo vende l'altare della Sosta. Il forziere del tesoro resta com'era (3 carte rare).
+- **Le stanze d'élite** (la «porta d'élite» della proposta, portata sulla mappa alla Isaac): alcune stanze di combattimento sono d'élite, mai accanto all'ingresso, mai due attaccate, mai dietro una porta chiusa (chiave o candele), mai la stanza della chiave sicura. La porta lo dice con un **teschio rosso** sopra il medaglione; la minimappa con due puntini rossi. Dentro i nemici hanno più salute, sono più pesanti e hanno un **anello d'oro** ai piedi; arriva un'ondata in più. Ripulita, dopo le carte della sua ricompensa c'è un Reliquiario.
+- **Le Lacrime di Lumen**: la moneta della Veglia (gocce azzurre disegnate dal codice). Le lasciano i nemici battuti; volano verso il Lampionaio quando è vicino, e tutte insieme a stanza ripulita (uscendo da una stanza, quelle rimaste a terra si raccolgono da sole). Il numero è sotto la minimappa, sopra la Cera. A fine Veglia si perdono.
+- **La Sosta**: la fonte è a sinistra (riempie la fiaschetta gratis, come prima), a destra l'**altare del negozio** (segnaposto: la Lacrima ingrandita). Camminandoci contro si apre il negozio e il gioco si ferma; per riaprirlo bisogna allontanarsi. Potenziamento e Reliquiario aprono le carte e poi si torna al negozio.
+- **Il Rosario**: 3 grani. Ogni amuleto acceso occupa i suoi grani; nella pausa, sotto la mappa, c'è «Rosario usati/grani» con un pulsante per ogni amuleto trovato, che lo accende o lo spegne. Se gli amuleti accesi chiedono più grani di quanti ne hai sei in **Peccato** e subisci il doppio del danno. Gli amuleti del survivor che parlavano di anime, tacche ed élite hanno un testo e numeri loro nelle stanze (tabella sotto).
+- **Rimescolate**: nelle stanze vengono solo dal Cero della scelta e dalla Sosta; sotto le carte della stanza, del potenziamento e del tesoro compare «Rimescola» (non sotto il Reliquiario).
+- **Il bot** apre i Reliquiari e sceglie come le carte (amuleto 2,4, potenziamento 2,8; se un amuleto lo manda in Peccato lo spegne), e nella Sosta compra in quest'ordine finché le Lacrime bastano: Reliquiario, potenziamento, sorso, pane (sotto il 70% della salute), rimescolata.
+- LAB → Stanze → «Mondo 1: Reliquiario, élite, Sosta, Rosario»: vai a una stanza d'élite, apri un Reliquiario, +100 Lacrime, apri il negozio, +1 rimescolata, Seconda candela sì/no, un pulsante per ogni amuleto, il Pegno di questa Veglia.
+
+| Il Mondo 1 completo | Numero | Note |
+|---|---|---|
+| Reliquiario | 3 carte; 2 amuleti; potenziamento doppio di 2 giri da 3 carte; 1 dal Campanaro | |
+| Stanze d'élite | da 1 a 3 per Mondo, 25% per stanza adatta; nemici con salute ×1,6; ondata in più di 2 Ricaduti e 1 Cantore; 1 Reliquiario | il minimo di 1 è da rivedere |
+| Lacrime | Ricaduto e Cantore 1, nemico d'élite 2, Campanaro 20; volano da 70 px a 260 px al secondo | |
+| Rosario | 3 grani; in Peccato il danno subito ×2 | |
+
+| Voce della Sosta | Prezzo | Quante volte | Cosa fa |
+|---|---|---|---|
+| Pane e vino | 25 | 2 | recuperi il 40% della salute |
+| Sorso in più | 30 | 1 | +1 sorso massimo della fiaschetta, pieno |
+| Rimescolata | 20 | 2 | +1 rimescolata |
+| Potenziamento | 50 | 2 | +1 livello a un'arma o a un dono che hai |
+| Reliquiario | 90 | 1 | apre un Reliquiario |
+
+| Amuleto nelle stanze | Grani | Vantaggio | Rovescio |
+|---|---|---|---|
+| Specchio rotto | 3 | +1 colpo a tutti gli Echi che lanciano più colpi | subisci +25% danno |
+| Lanterna cieca | 2 | +35% danno | luce al 45% |
+| Cuore avido | 2 | +50% Lacrime di Lumen | fiaschetta e pane curano la metà |
+| Sangue freddo | 1 | sotto il 30% di salute, +40% danno | nessuno |
+| Martire | 2 | ogni colpo subito libera un'onda sacra di 110 px: interrompe gli attacchi e consacra | −20% salute massima |
+| Danza macabra | 2 | finestra della schivata perfetta +50% | la Grazia dura la metà |
+| Ceri gemelli | 2 | il Cerchio di luce dura +60% | servono 2 colpi in più per caricarlo |
+| Lucciola | 2 | luce +20%; ogni 3 s abbaglia chi è entro 90 px | nessuno |
+| Ossa d'élite | 2 | le stanze d'élite danno 2 Reliquiari | i nemici d'élite hanno +40% salute |
+| Patto di sangue | 2 | ogni nemico battuto cura 1,5 di salute | non puoi usare la fiaschetta |
+
+**La Cappella delle stanze e la meta** (tappa del 4/12, dalla proposta del pivot «Meta»; `CERI_STANZE`, `PEGNO`, `CERA_STANZE` in `src/data/meta.ts`, `src/sistema/cappella-stanze.ts`). Numeri di Claude, *da rivedere*.
+
+- **Dal titolo**, pulsante «Cappella»: la Cera, i Ceri accesi sul budget, una riga per Cero, la Seconda candela, il Pegno e quante Vetrate sono accese. Titoli e pulsanti in Tiny5, spiegazioni in EB Garamond; il pannello scorre se non ci sta.
+- **I Ceri**: gli stessi sette del survivor, con gli stessi livelli e costi (30, 60, 100, 150, 220 Cera) e lo stesso salvataggio: un livello comprato nel survivor vale anche qui. **Prima della Veglia se ne accendono solo alcuni**: con «−» e «+» si scelgono i livelli accesi di ogni Cero; ogni livello acceso vale un punto del **budget**, che parte da 5 e cresce di 2 a ogni Mondo completato (al massimo 35). Comprando un livello si accende da solo, se c'è posto. Valgono dalla Veglia dopo: la Veglia in corso (anche ripresa) tiene i Ceri con cui è cominciata.
+- **Cosa fanno nelle stanze** (dove il survivor parlava di anime, qui ci sono le Lacrime): vita +5% salute massima, forza +4% danno, passo +3% velocità, raccolto +10% distanza da cui le Lacrime volano verso di te, rito −4% colpi per caricare l'abilità (la proposta: «l'abilità si carica il 20% più in fretta» al quinto livello), anime +4% Lacrime, scelta +1 rimescolata ogni 2 livelli.
+- **La Seconda candela** (400 Cera, come nel survivor): una volta per Veglia, a salute zero ti rialzi con il 30% della salute e resti intoccabile per 2 s; sopra la testa «La Seconda candela».
+- **Il Pegno**: lo slot si compra una volta (150 Cera); poi si sceglie un'affinità (o nessuna). La prima volta che escono gli Echi d'inizio, uno è di quell'affinità. Nella proposta lo consegna il Ceraiolo: per ora si compra nella Cappella.
+- **La Cera** arriva dalle giare, dal Campanaro (10), da Seth (25) e da un **premio per il Mondo completato** (40). Ogni Mondo completato conta per il budget dei Ceri.
+- **Il bot** gioca senza Cappella (come un giocatore nuovo); con `npm run sim-stanze -- 12 meta=max` gioca con tutti i Ceri al 5 e la Seconda candela.
+- LAB → Schermate → «Cappella» apre la Cappella delle stanze dal titolo.
+
+| La Cappella delle stanze | Numero |
+|---|---|
+| Budget dei Ceri | 5 punti, +2 per Mondo completato, al massimo 35 |
+| Pegno | 150 Cera |
+| Cera del Mondo completato | 40 |
+
 **Urne, giare e lanterne** (decisioni di Edoardo del 16/11; `ROMPIBILI_STANZE` in `src/data/rompibili.ts`, `src/sistema/rompibili-stanza.ts`). Sono i rompibili del survivor (sezione 8g), con lo stesso contenuto: la giara lascia 2 gocce di Cera, l'urna a volte un frammento di vetro, la lanterna fa luce e rotta lascia una chiazza d'olio. In ogni stanza ce ne sono 1 o 2 (Edoardo, 16/11), da 2 a 3 nell'arena del Campanaro e nessuno nella stanza del Boss (18/11), disposti a caso lungo i muri, con il centro libero per combattere e nessuno davanti alle porte; il tipo segue le probabilità del survivor (urna e giara il doppio della lanterna). **Fanno da ostacolo**: il personaggio e i nemici ci sbattono contro. **Si rompono solo colpendoli**, con la Lanterna a mano, con gli Echi e con il Cerchio di luce acceso. Le gocce e i frammenti volano verso il personaggio come nel survivor. **La Cera della Veglia va alla Cappella** quando si cade o a fine fetta («Cera +N» nel resoconto; non con l'immortale del LAB e non con il bot). **Frammenti e mosaico** seguono le regole del survivor, ma **dopo la prima caduta** (Edoardo, 19/11; nel survivor dopo la prima alba vinta; vedi «Mosaici e Vetrate» qui sotto): al 26% delle urne, al massimo 3 per Veglia; 3 frammenti accendono il mosaico e il **Bagliore** (20 s senza danni, il 30% più veloce, luce grande una volta e mezza, chi tocca il personaggio brucia). Tutti i valori *da rivedere*.
 
 | Valore dei rompibili nelle stanze | Numero | Note |
